@@ -1,0 +1,15 @@
+# Erzeugte Zwischenergebnisse und Welten: aus den Skripten reproduzierbar, zu gross fuer Git
+skripte/out/
+skripte/biom/*
+!skripte/biom/biom_klassen.json
+skripte/hydro
+skripte/hydro.exe
+ergebnisse/
+welt/
+welt2/
+Mittelerde-*/
+*.mca
+*.npy
+*.npz
+__pycache__/
+*.pyc

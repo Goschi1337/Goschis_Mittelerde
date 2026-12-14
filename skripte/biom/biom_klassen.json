@@ -1,0 +1,317 @@
+{
+ "0": {
+  "name": "Tiefsee",
+  "biom": "minecraft:deep_ocean",
+  "farbe": "#0e2a4d",
+  "deck": "gravel",
+  "fuell": "stone",
+  "bewuchs": "Seegras selten, Kelp fehlt",
+  "anteil": 24.56
+ },
+ "1": {
+  "name": "Meer",
+  "biom": "minecraft:ocean",
+  "farbe": "#2b6a9c",
+  "deck": "sand",
+  "fuell": "sandstone",
+  "bewuchs": "Seegras, Kelp in Buchten",
+  "anteil": 9.66
+ },
+ "2": {
+  "name": "Eismeer",
+  "biom": "minecraft:frozen_ocean",
+  "farbe": "#9fc3d6",
+  "deck": "packed_ice",
+  "fuell": "stone",
+  "bewuchs": "Eisschollen, Eisberge",
+  "anteil": 2.44
+ },
+ "3": {
+  "name": "Küstengewässer kalt",
+  "biom": "minecraft:cold_ocean",
+  "farbe": "#3f7fa8",
+  "deck": "gravel",
+  "fuell": "stone",
+  "bewuchs": "Seegras, Kelp",
+  "anteil": 0.77
+ },
+ "4": {
+  "name": "Strand",
+  "biom": "minecraft:beach",
+  "farbe": "#e8dca8",
+  "deck": "sand",
+  "fuell": "sandstone",
+  "bewuchs": "keiner",
+  "anteil": 0.6
+ },
+ "5": {
+  "name": "Schneestrand",
+  "biom": "minecraft:snowy_beach",
+  "farbe": "#f0f6f8",
+  "deck": "snow_block",
+  "fuell": "sand",
+  "bewuchs": "keiner",
+  "anteil": 0.05
+ },
+ "6": {
+  "name": "Felsküste",
+  "biom": "minecraft:stony_shore",
+  "farbe": "#8a8f94",
+  "deck": "stone",
+  "fuell": "stone",
+  "bewuchs": "keiner",
+  "anteil": 0.04
+ },
+ "7": {
+  "name": "Fluss",
+  "biom": "minecraft:river",
+  "farbe": "#4f8fb5",
+  "deck": "sand",
+  "fuell": "clay",
+  "bewuchs": "Schilf, Seerosen",
+  "anteil": 2.98
+ },
+ "8": {
+  "name": "Eisfluss",
+  "biom": "minecraft:frozen_river",
+  "farbe": "#b7d4e0",
+  "deck": "ice",
+  "fuell": "gravel",
+  "bewuchs": "keiner",
+  "anteil": 0.18
+ },
+ "9": {
+  "name": "Forodwaith (Eiswüste)",
+  "biom": "minecraft:snowy_plains",
+  "farbe": "#eaf1f4",
+  "deck": "snow_block",
+  "fuell": "dirt",
+  "bewuchs": "kein Baum, Eiszapfen vereinzelt",
+  "anteil": 5.82
+ },
+ "10": {
+  "name": "Nordland (Angmar, Forochel)",
+  "biom": "minecraft:snowy_taiga",
+  "farbe": "#c9d8d6",
+  "deck": "podzol",
+  "fuell": "dirt",
+  "bewuchs": "Fichten, Schneedecke",
+  "anteil": 4.8
+ },
+ "11": {
+  "name": "Schneegipfel",
+  "biom": "minecraft:frozen_peaks",
+  "farbe": "#f4f4f6",
+  "deck": "snow_block",
+  "fuell": "stone",
+  "bewuchs": "keiner",
+  "anteil": 1.06
+ },
+ "12": {
+  "name": "Felsgipfel",
+  "biom": "minecraft:stony_peaks",
+  "farbe": "#9a928a",
+  "deck": "stone",
+  "fuell": "stone",
+  "bewuchs": "keiner, Geröllhalden",
+  "anteil": 0.74
+ },
+ "13": {
+  "name": "Hochland und Hügel",
+  "biom": "minecraft:windswept_hills",
+  "farbe": "#a8a78a",
+  "deck": "grass_block",
+  "fuell": "stone",
+  "bewuchs": "wenig Bäume, Farn, Heidekraut",
+  "anteil": 3.65
+ },
+ "14": {
+  "name": "Mordor, Aschegebirge",
+  "biom": "minecraft:badlands",
+  "farbe": "#4a3e38",
+  "deck": "blackstone",
+  "fuell": "basalt",
+  "bewuchs": "tote Sträucher, kein Gras",
+  "anteil": 2.81
+ },
+ "15": {
+  "name": "Gorgoroth, Aschewüste",
+  "biom": "minecraft:badlands",
+  "farbe": "#2f2724",
+  "deck": "gray_concrete_powder",
+  "fuell": "blackstone",
+  "bewuchs": "keiner, Magmablöcke am Vulkan",
+  "anteil": 1.51
+ },
+ "16": {
+  "name": "Dagorlad, Ödland",
+  "biom": "minecraft:savanna",
+  "farbe": "#a89b78",
+  "deck": "coarse_dirt",
+  "fuell": "dirt",
+  "bewuchs": "tote Sträucher, trockenes Gras",
+  "anteil": 0.22
+ },
+ "17": {
+  "name": "Sumpf, Moor",
+  "biom": "minecraft:swamp",
+  "farbe": "#6f8559",
+  "deck": "mud",
+  "fuell": "clay",
+  "bewuchs": "Schilf, Seerosen, tote Bäume",
+  "anteil": 0.14
+ },
+ "18": {
+  "name": "Düsterwald",
+  "biom": "minecraft:dark_forest",
+  "farbe": "#2f5a3a",
+  "deck": "podzol",
+  "fuell": "dirt",
+  "bewuchs": "dunkle Eichen, Pilze, Spinnweben",
+  "anteil": 2.45
+ },
+ "19": {
+  "name": "Fangorn",
+  "biom": "minecraft:forest",
+  "farbe": "#3b6e3f",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "uralte Eichen und Buchen, Farn, dicht",
+  "anteil": 0.27
+ },
+ "20": {
+  "name": "Lothlórien (Mallorn)",
+  "biom": "minecraft:birch_forest",
+  "farbe": "#c9b24a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Mallorn-Bäume, Elanor-Blumen",
+  "anteil": 0.18
+ },
+ "21": {
+  "name": "Alter Wald",
+  "biom": "minecraft:forest",
+  "farbe": "#365f3a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "knorrige Eichen, Moos, Nebel",
+  "anteil": 0.04
+ },
+ "22": {
+  "name": "Ithilien",
+  "biom": "minecraft:flower_forest",
+  "farbe": "#7aa85a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Zypressen, Kräuter, Blumen",
+  "anteil": 0.04
+ },
+ "23": {
+  "name": "Wald",
+  "biom": "minecraft:forest",
+  "farbe": "#4a7f47",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Eichen, Birken",
+  "anteil": 0.64
+ },
+ "24": {
+  "name": "Auenland",
+  "biom": "minecraft:plains",
+  "farbe": "#8cc85a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Obstbäume, Hecken, Blumen",
+  "anteil": 0.17
+ },
+ "25": {
+  "name": "Rohan, Grasmeer",
+  "biom": "minecraft:plains",
+  "farbe": "#a9d070",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "hohes Gras, einzelne Bäume",
+  "anteil": 0.78
+ },
+ "26": {
+  "name": "Gondor",
+  "biom": "minecraft:meadow",
+  "farbe": "#b9d48a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Zypressen und Olivenhaine, Weinberge",
+  "anteil": 1.64
+ },
+ "27": {
+  "name": "Grasland (Eriador, Enedwaith, Wilderland)",
+  "biom": "minecraft:plains",
+  "farbe": "#9fbc6c",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Haine, Hecken",
+  "anteil": 21.0
+ },
+ "28": {
+  "name": "Rhûn, Steppe",
+  "biom": "minecraft:savanna",
+  "farbe": "#cdbf86",
+  "deck": "grass_block",
+  "fuell": "coarse_dirt",
+  "bewuchs": "trockenes Gras, wenig Bäume",
+  "anteil": 5.36
+ },
+ "29": {
+  "name": "Harad, Wüste",
+  "biom": "minecraft:desert",
+  "farbe": "#e3c47f",
+  "deck": "sand",
+  "fuell": "sandstone",
+  "bewuchs": "Kakteen, tote Sträucher",
+  "anteil": 1.19
+ },
+ "30": {
+  "name": "Harad, Savanne",
+  "biom": "minecraft:savanna",
+  "farbe": "#c9b36a",
+  "deck": "grass_block",
+  "fuell": "coarse_dirt",
+  "bewuchs": "Schirmakazien-ähnliche Bäume, trockenes Gras",
+  "anteil": 0.68
+ },
+ "31": {
+  "name": "Khand",
+  "biom": "minecraft:badlands",
+  "farbe": "#b9764a",
+  "deck": "red_sand",
+  "fuell": "terracotta",
+  "bewuchs": "tote Sträucher",
+  "anteil": 0.41
+ },
+ "32": {
+  "name": "Aman, Eressëa",
+  "biom": "minecraft:meadow",
+  "farbe": "#d8e4a8",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "weiße und goldene Blumen, Mallorn",
+  "anteil": 2.67
+ },
+ "33": {
+  "name": "Númenor",
+  "biom": "minecraft:flower_forest",
+  "farbe": "#a9d89a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Blumen, Obstbäume, Zypressen",
+  "anteil": 0.46
+ },
+ "34": {
+  "name": "Eis und Felsstrand Aman",
+  "biom": "minecraft:stony_shore",
+  "farbe": "#a8aaa8",
+  "deck": "stone",
+  "fuell": "stone",
+  "bewuchs": "keiner",
+  "anteil": 0.0
+ }
+}

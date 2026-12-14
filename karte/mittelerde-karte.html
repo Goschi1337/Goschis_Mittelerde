@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mittelerde Kartenentwurf</title>
+<meta name="claude:search" content="Interaktive Entwurfskarte von Mittelerde (Herr der Ringe) im Raster 50.000 x 30.000 Minecraft-Blöcke. Man zoomt und verschiebt die Karte, schaltet Ebenen wie Gebirge, Flüsse, Wälder und Straßen um und klickt Orte an, um Blockkoordinaten zu sehen. Sieht aus wie eine bunte Atlaskarte auf dunklem Hintergrund. Auch: Tolkien-Karte, Weltplanung, Minecraft-Weltkarte.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Source+Sans+3:wght@400;500;700&display=swap">
+<style>
+:root{
+  /* Layout: Karte links, Werkzeugleiste und Ortsliste rechts; Karte ist eine eigene farbige Welt auf dunkler Oberfläche */
+  --bg:#15191e; --panel:#1e242b; --line:#323b45; --ink:#e8e4d8; --mute:#9aa4ad; --accent:#e0a93f;
+  --font-d:"Cinzel",Georgia,serif; --font-b:"Source Sans 3",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-b);font-size:15px;line-height:1.45}
+body{padding:16px}
+h1{font:600 22px/1.2 var(--font-d);margin:0;letter-spacing:.04em;text-wrap:balance}
+.sub{color:var(--mute);margin:4px 0 14px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>Mittelerde, Kartenentwurf 1</h1>
+<p class="sub">50.000 × 30.000 Blöcke, Ursprung oben links. Alle Positionen sind ungefähr und zum Abstimmen gedacht.</p>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}}
+.mapbox{position:relative;background:#a9c9d8;border:1px solid var(--line);border-radius:8px;overflow:hidden;aspect-ratio:5/3;touch-action:none;cursor:grab}
+.mapbox.drag{cursor:grabbing}
+#map{display:block;width:100%;height:100%;user-select:none}
+.hud{position:absolute;left:8px;bottom:8px;background:rgba(21,25,30,.85);color:var(--ink);padding:4px 10px;border-radius:6px;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:34px;height:34px;border:1px solid var(--line);background:rgba(21,25,30,.9);color:var(--ink);border-radius:6px;font-size:18px;cursor:pointer}
+.zoom button:hover{border-color:var(--accent)}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.card h2{font:600 13px/1.2 var(--font-d);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;color:var(--accent)}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.layers label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:14px}
+#info b{font-size:16px}
+#info .meta{color:var(--mute);font-size:13px;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.25);flex:none}
+.sites{max-height:280px;overflow:auto;margin:0;padding:0;list-style:none;font-size:14px}
+.sites li{padding:3px 0}
+.sites button{all:unset;cursor:pointer;display:flex;gap:8px;align-items:baseline;width:100%}
+.sites button:hover{color:var(--accent)}
+.sites small{color:var(--mute);font-variant-numeric:tabular-nums;margin-left:auto}
+.sites .grp{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-top:8px}
+.notes{margin:0;padding-left:18px;font-size:14px}
+.notes li{margin:3px 0}
+</style>
+<div class="wrap">
+  <div>
+    <div class="mapbox" id="box">
+      <svg id="map" viewBox="0 0 50 30" role="img" aria-label="Entwurfskarte von Mittelerde"></svg>
+      <div class="zoom"><button id="zin" aria-label="Vergrößern">+</button><button id="zout" aria-label="Verkleinern">−</button><button id="zreset" aria-label="Ganze Karte" title="Ganze Karte">⤢</button></div>
+      <div class="hud" id="hud">Mit der Maus über die Karte fahren</div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card"><h2>Ebenen</h2>
+      <div class="layers" id="layers"></div></div>
+    <div class="card" id="info"><h2>Ort</h2><div>Einen Ort auf der Karte oder in der Liste anklicken.</div></div>
+    <div class="card"><h2>Zu prüfen</h2>
+      <ul class="notes">
+        <li>Aman liegt im Westen, das Westmeer ist ca. 9.000 Blöcke breit und in der Mitte rund 110 Blöcke tief (Meeresboden bis Y −49).</li>
+        <li>Númenor liegt als intakte Insel südwestlich von Tol Eressëa, ca. 4.000 Blöcke breit; im Dritten Zeitalter wäre es versunken.</li>
+        <li>Mordor liegt im Südosten mit dem Schicksalsberg als Mitte, Barad-dûr östlich davon.</li>
+        <li>Orte nahe beieinander (Minas Tirith, Osgiliath) liegen nur 1.000 Blöcke auseinander.</li>
+        <li>Düsterwald, Fangorn und Lothlórien sind als drei getrennte Waldflächen angelegt.</li>
+      </ul></div>
+    <div class="card"><h2>Legende</h2><div class="legend" id="legend"></div></div>
+    <div class="card"><h2>Orte</h2><ul class="sites" id="sitelist"></ul></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('map');
+var nf=new Intl.NumberFormat('de-DE');
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var rnd=rng(7);
+function f(n){return n.toFixed(2);}
+// Catmull-Rom zu Bezier
+function cr(p,closed){
+  var n=p.length,d='M'+f(p[0][0])+','+f(p[0][1]);
+  var last=closed?n:n-1;
+  function P(i){return closed?p[(i+n)%n]:p[Math.max(0,Math.min(n-1,i))];}
+  for(var i=0;i<last;i++){
+    var a=P(i-1),b=P(i),c=P(i+1),e=P(i+2);
+    d+='C'+f(b[0]+(c[0]-a[0])/6)+','+f(b[1]+(c[1]-a[1])/6)+' '+f(c[0]-(e[0]-b[0])/6)+','+f(c[1]-(e[1]-b[1])/6)+' '+f(c[0])+','+f(c[1]);
+  }
+  return d+(closed?'Z':'');
+}
+function poly(p){return 'M'+p.map(function(q){return f(q[0])+','+f(q[1]);}).join('L')+'Z';}
+function inside(x,y,p){var c=false;for(var i=0,j=p.length-1;i<p.length;j=i++){if(((p[i][1]>y)!=(p[j][1]>y))&&(x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0]))c=!c;}return c;}
+function chain(pts,step,s){
+  var out=[],carry=0;
+  for(var i=0;i<pts.length-1;i++){
+    var x1=pts[i][0],y1=pts[i][1],x2=pts[i+1][0],y2=pts[i+1][1],L=Math.hypot(x2-x1,y2-y1),d=carry;
+    for(;d<L;d+=step){var t=d/L;out.push({x:x1+(x2-x1)*t+(rnd()-.5)*step*.5,y:y1+(y2-y1)*t+(rnd()-.5)*step*.5,s:s*(.75+rnd()*.5)});}
+    carry=d-L;
+  }
+  return out;
+}
+function peaks(list,fill,shade){
+  list.sort(function(a,b){return a.y-b.y;});
+  var a='',b='';
+  list.forEach(function(m){
+    a+='M'+f(m.x-m.s)+','+f(m.y+m.s*.6)+'L'+f(m.x)+','+f(m.y-m.s)+'L'+f(m.x+m.s)+','+f(m.y+m.s*.6)+'Z';
+    b+='M'+f(m.x)+','+f(m.y-m.s)+'L'+f(m.x+m.s)+','+f(m.y+m.s*.6)+'L'+f(m.x+m.s*.15)+','+f(m.y+m.s*.6)+'Z';
+  });
+  return '<path d="'+a+'" fill="'+fill+'" stroke="#4a3f33" stroke-width=".03"/><path d="'+b+'" fill="'+shade+'"/>';
+}
+function trees(p,n,color,r){
+  var x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  p.forEach(function(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);});
+  var d='',k=0,tries=0;
+  while(k<n&&tries<n*30){tries++;var x=x0+rnd()*(x1-x0),y=y0+rnd()*(y1-y0);if(inside(x,y,p)){d+='M'+f(x)+','+f(y)+'m-'+r+',0a'+r+','+r+' 0 1,0 '+(2*r)+',0a'+r+','+r+' 0 1,0 -'+(2*r)+',0';k++;}}
+  return '<path d="'+d+'" fill="'+color+'" opacity=".85"/>';
+}
+function star(cx,cy,ro,ri,n){var p=[];for(var i=0;i<n*2;i++){var a=-Math.PI/2+i*Math.PI/n,r=i%2?ri:ro;p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r*.95]);}return p;}
+function el(id){var g=document.createElementNS(NS,'g');g.setAttribute('id',id);svg.appendChild(g);return g;}
+
+/* ---------- Daten ---------- */
+var coast=[[9.5,-1],[9.3,1.0],[9.2,2.6],[10.4,3.4],[11.8,3.1],[12.9,3.9],[12.1,5.2],[11.3,6.3],[10.3,7.6],[10.0,9.4],[10.1,10.4],[10.1,11.9],[10.3,13.0],[11.0,14.2],[11.7,15.3],[12.6,16.3],[13.0,18.0],[13.8,19.8],[14.5,20.6],[15.6,21.8],[17.5,22.5],[19.5,23.2],[21.5,23.6],[23.5,23.9],[25.0,24.6],[26.2,26.1],[27.8,25.3],[29.8,25.7],[31.3,26.5],[31.0,27.8],[31.4,29.0],[32.4,31]];
+var aman=[[2.0,8.0],[3.5,7.2],[5.0,8.5],[5.4,11.0],[4.8,14.0],[5.5,17.0],[4.5,20.0],[3.0,21.0],[1.5,18.5],[1.2,14.0],[1.5,10.5]];
+var numenor=star(6.2,25.3,2.4,1.3,5);
+var gulf=[[9.9,10.2],[11.0,10.4],[12.4,10.8],[12.5,11.4],[11.0,11.7],[9.9,11.9]];
+var tints=[
+ {n:'ice',p:[[9.4,-1],[46,-1],[46,2.2],[40,2.8],[34,2.1],[28,2.9],[22,2.1],[16,2.8],[10,2.5]],c:'#eaf1f4',s:1},
+ {n:'rhun',p:[[38.5,8.0],[46,4.2],[46,21],[41.8,19.8],[38.7,17.2],[38.8,12.5]],c:'#d6c98c',s:1},
+ {n:'harad',p:[[31.6,27.4],[36.0,27.0],[40.0,27.4],[46,26.6],[46,31],[32.6,31],[31.8,29.2],[31.5,28.2]],c:'#e3c47f',s:1},
+ {n:'shire',p:[[13.0,10.5],[15.1,10.6],[15.2,12.2],[13.0,12.0]],c:'#9fd16f'},
+ {n:'rohan',p:[[26.6,18.4],[29.0,18.0],[31.2,18.9],[31.4,21.0],[28.5,20.9],[26.5,20.5]],c:'#b6d684'},
+ {n:'gondor',p:[[27.6,22.0],[32.0,22.2],[33.8,23.0],[33.7,26.2],[31.3,26.3],[29.8,25.6],[27.9,25.3],[26.6,23.6]],c:'#dcd08f'},
+ {n:'brown',p:[[30.8,15.0],[32.6,15.2],[32.8,16.8],[31.4,16.6]],c:'#b8a878'},
+ {n:'marsh',p:[[32.7,17.7],[34.4,17.5],[35.1,18.7],[35,19.7],[33.4,19.8],[32.8,19]],c:'#86936a'},
+ {n:'dagorlad',p:[[34.8,15.8],[38.2,16.2],[38.6,19.4],[35,19.6]],c:'#b5a688'},
+ {n:'dunland',p:[[22.4,17],[24.8,16.6],[25.6,18.4],[25,20.2],[22.6,19.8]],c:'#9aa070'},
+ {n:'hollin',p:[[23.5,14.2],[25.6,14.6],[25.8,16.4],[23.6,16.6]],c:'#9fb270'},
+ {n:'huegelgräber',p:[[15,12.3],[16.7,12.1],[17,13.4],[15.4,13.7]],c:'#a9bd7c'},
+ {n:'pelennor',p:[[31.6,22.6],[33,22.8],[33.2,24.4],[31.8,24.4]],c:'#c9da8c'},
+ {n:'lebennin',p:[[30.2,24],[33,24.4],[33,26],[30.8,25.8]],c:'#c3d884'},
+ {n:'lossarnach',p:[[30.4,22.8],[31.6,23],[31.4,24],[30.2,23.6]],c:'#b7d57e'},
+ {n:'anfalas',p:[[25.2,23.2],[27.6,24],[27.8,25.2],[25.4,25]],c:'#d0d89a'},
+ {n:'harondor',p:[[33.8,24.6],[35.4,24.8],[35.6,26.6],[34.2,26.8]],c:'#c9bf84'},
+ {n:'emyn arnen',p:[[33.3,23.1],[34.3,23.3],[34.4,24.5],[33.4,24.6]],c:'#9dba70'},
+ {n:'schlimmheide',p:[[28.2,3.9],[31,4],[31,5.4],[28.2,5.4]],c:'#a39878'},
+ {n:'khand',p:[[43.8,21.2],[46,21],[46,26],[43.8,25.8]],c:'#c9a96c'},
+ {n:'nurn',p:[[38.8,26.9],[44,27],[44,28.8],[38.6,28.8]],c:'#b3b070'},
+ {n:'mordor',p:[[34.7,20],[38,19.6],[41.6,20.2],[43.4,22.2],[43.6,24.6],[42.2,26.4],[38.6,26.9],[35.4,26.6],[34.6,24.4]],c:'#6b5a52'},
+ {n:'gorgoroth',p:[[35.8,21.6],[39.6,21.2],[40.8,23.4],[40.4,25.2],[36.6,25.4]],c:'#4a3a35'}
+];
+var forests=[
+ {p:[[29.6,6.0],[32.5,5.2],[34.2,7.0],[34.0,11.0],[33.2,13.6],[31.5,14.2],[30.0,13.5],[29.7,10.0]],c:'#2f5a3a',t:'#1f4029',n:520},
+ {p:[[27.6,15.3],[28.8,15.9],[28.9,17.6],[27.8,18.1],[27.3,16.7]],c:'#3f7a45',t:'#2c5a33',n:70},
+ {p:[[28.0,13.7],[29.3,13.7],[29.3,15.1],[28.1,15.2]],c:'#c9b24a',t:'#a8902f',n:35},
+ {p:[[13.9,12.0],[14.6,12.2],[14.4,13.4],[13.6,13.2]],c:'#3f7a45',t:'#2c5a33',n:22},
+ {p:[[16.0,10.8],[16.9,10.9],[16.9,11.6],[16.0,11.5]],c:'#4f8a4a',t:'#386a38',n:16},
+ {p:[[21.2,10.0],[23.6,10.3],[23.8,12.4],[21.6,12.6]],c:'#4f8a4a',t:'#386a38',n:60},
+ {p:[[29.9,20.0],[30.9,19.9],[31.0,20.7],[30.0,20.8]],c:'#4f8a4a',t:'#386a38',n:16},
+ {p:[[11.5,14.4],[12.3,15.0],[12.8,16.2],[12.2,16.0],[11.8,15.2]],c:'#4f8a4a',t:'#386a38',n:14},
+ {p:[[33.4,21.4],[34.7,21],[34.9,24.4],[33.6,24.8],[33.1,23.4]],c:'#4f8a4a',t:'#386a38',n:60}
+];
+var rivers=[
+ {w:0.09,p:[[28,4.5],[28.4,8],[28.9,11.5],[29.7,14.8],[30.4,16.4],[31.3,17.2]]},
+ {w:0.12,p:[[31.35,18],[31.5,18.6],[32.4,19.5],[32.6,20.8],[33,22.6],[33,24.5],[33,25.6],[32.4,26.2],[31.7,26.5]]},
+ {w:0.07,p:[[15.8,7.6],[15.4,9.3],[14.9,11.2],[14.8,13],[14.3,14.8],[13.5,16.3],[12.9,17.3]]},
+ {w:0.06,p:[[11.1,7.5],[11.4,9],[11.6,10.4]]},
+ {w:0.07,p:[[22.5,14],[20.5,15.8],[18,17.6],[16,19],[14.5,20.5]]},
+ {w:0.05,p:[[22.6,6.5],[22.3,10],[22.5,14]]},
+ {w:0.05,p:[[24.5,10.8],[23.3,12],[22.5,14]]},
+ {w:0.06,p:[[26.2,19.3],[25.2,20.4],[23.9,22],[22.6,23.7]]},
+ {w:0.06,p:[[27.9,16.6],[29.1,18.8],[30.5,20.3],[31.9,19.9],[32.4,19.5]]},
+ {w:0.06,p:[[35,8.6],[36.8,10.5],[38.4,12.8],[39.5,14.2]]},
+ {w:0.05,p:[[27.1,13.5],[27.8,13.8],[28.5,14],[29.7,14.8]]},
+ {w:0.04,p:[[26,11.6],[27.2,12.3],[28.6,12.4],[28.9,11.5]]},
+ {w:0.05,p:[[31.2,10.4],[32.6,9.4],[33.8,8.8],[34.8,8.1]]},
+ {w:0.04,p:[[34.9,23],[34.2,22.9],[33.6,22.7],[33,22.6]]},
+ {w:0.04,p:[[30.2,22.6],[30.8,24],[31.6,25.2],[32.6,26]]},
+ {w:0.04,p:[[13.6,12.6],[14.2,12.8],[14.8,13]]},
+ {w:0.04,p:[[29.4,21.7],[29.8,20.9],[30.3,20.3]]},
+ {w:0.05,p:[[28.2,22.2],[27.9,23.6],[27.6,25]]},
+ {w:0.04,p:[[29.4,22.5],[29.6,24],[29.9,25.4]]},
+ {w:0.04,p:[[30.4,22.8],[30.6,24.2],[30.7,25.6]]},
+ {w:0.04,p:[[31.8,22],[32.4,22.4],[33,22.6]]},
+ {w:0.04,p:[[35.6,26.7],[34.6,26.5],[33.6,26.3]]},
+ {w:0.05,p:[[22.6,18],[20.5,18.8],[18.2,19.2]]},
+ {w:0.04,p:[[33,25.6],[32.6,26.6],[32,27.2]]}
+];
+var lakes=[[15.9,7.2,.6,.35],[34.9,7.8,.35,.65],[40.5,14.3,1.7,1.0],[41.7,27.9,1.4,.55],[31.3,17.4,.5,.9],[27.1,13.5,.17,.12]];
+var chains=[
+ {p:[[11.3,5.8],[11.0,8.0],[10.9,9.7]],st:.35,s:.2},{p:[[11.0,12.2],[11.4,13.6],[11.7,14.9]],st:.35,s:.2},
+ {p:[[25.0,3.5],[25.5,6.0],[25.8,9.0],[26.7,12.0],[26.9,15.0],[26.5,17.6],[26.1,19.0]],st:.3,s:.23},
+ {p:[[28.0,3.3],[30.0,3.0],[32.0,3.3],[34.0,3.6],[36.0,3.2],[38.0,3.5]],st:.34,s:.2},
+ {p:[[20.8,4.2],[22.4,3.6],[23.6,4.2]],st:.34,s:.18},
+ {p:[[38.6,5.8],[40.4,5.5],[42.0,6.2]],st:.34,s:.18},
+ {p:[[44.2,7.5],[44.4,10.5],[44.2,14.0]],st:.34,s:.2},
+ {p:[[23.4,22.0],[25.4,21.6],[27.2,21.1],[29.0,21.4],[31.0,21.9],[32.4,22.1]],st:.3,s:.23},
+ {p:[[34.7,20.1],[34.5,22.4],[34.6,24.4],[35.4,26.5]],st:.3,s:.2},
+ {p:[[34.9,20],[37,19.7],[39.5,19.9],[41.6,20.4],[43.4,22.2]],st:.3,s:.2},
+ {p:[[43.4,22.2],[43.6,24.6],[42.2,26.4]],st:.3,s:.2},
+ {p:[[42.2,26.4],[40,26.8],[38.6,26.9],[35.4,26.5]],st:.3,s:.2},
+ {p:[[31.9,16.6],[32.8,17.1],[33.2,18.0]],st:.3,s:.14},
+ {p:[[18.6,9.6],[19.5,10.0],[20.2,10.4]],st:.3,s:.12},
+ {p:[[22.8,7.5],[23.6,8.4]],st:.3,s:.12},{p:[[22.3,16.8],[23.4,18.0]],st:.3,s:.12},
+ {p:[[4.45,9.0],[4.65,12.0],[4.25,15.0],[4.65,18.0]],st:.32,s:.22}
+];
+var roads=[
+ [[12.0,10.9],[13.7,11.3],[17.4,11.4],[19.6,10.5],[22.0,11.0],[24.4,10.7]],
+ [[17.8,17.6],[17.2,14.5],[17.4,11.4],[16.6,7.2]],
+ [[24.4,10.7],[25.5,9.6],[27.0,9.2],[28.5,9.0]],
+ [[28.5,9.0],[30.5,8.6],[33.4,8.0],[34.9,7.9]],
+ [[26.4,19.3],[27.9,20.0],[29.8,20.2],[31.2,21.5],[32.0,22.2]],
+ [[28.0,25.2],[30.0,23.8],[32.0,22.2]],
+ [[32.0,22.2],[33.0,22.6],[33.2,26.0]],
+ [[33.0,22.6],[34.9,22.9]],[[34.9,22.9],[35.0,21.7]],
+ [[35.6,20.1],[35.8,18.5],[35.2,16.5]],
+ [[35.6,20.1],[37.0,21.2],[39.4,22.6]],
+ [[17.8,17.6],[21.0,18.0],[24.0,18.6],[26.4,19.3]]
+];
+// n,x,y,Stufe,Notiz,dx,dy,Anker
+var S3='Stufe 3: Landmarke oder kleiner Ort, einfacher Plan oder Stilvorlage.',S1='Stufe 1: Wahrzeichen mit eigenem Bauplan.',S2='Stufe 2: mittlerer Ort, eigener Plan mit Abwandlungen.';
+var sites=[
+ ['Minas Tirith',32.0,22.2,1,'Weiße Stadt in sieben Ringen am Fuß des Mindolluin.',-.28,-.2,'end'],
+ ['Helms Klamm',27.9,20.0,1,'Festung und Schlucht in den Weißen Bergen.',-.28,.55,'end'],
+ ['Edoras',29.8,20.2,1,'Hauptstadt Rohans auf dem Hügel.',.0,.55,'middle'],
+ ['Isengart',26.4,19.3,1,'Ring mit dem Turm Orthanc am Südende des Nebelgebirges.',-.28,-.3,'end'],
+ ['Bruchtal',24.4,10.7,1,'Elbenhaus am Rand des Nebelgebirges.',-.28,.1,'end'],
+ ['Moria',26.7,13.2,1,'Zwergenreich Khazad-dûm, Westtor am Nebelgebirge.',-.28,.1,'end'],
+ ['Barad-dûr',39.4,22.6,1,'Dunkler Turm Saurons; das Auge baust du selbst.'],
+ ['Schicksalsberg',37.6,23.3,1,'Vulkan, höchster Punkt Mordors; dominiert die Region.',0,-.8,'middle'],
+ ['Minas Morgul',34.9,22.9,1,'Stadt der Nazgûl im Tal des Ephel Dúath.',-.28,.6,'end'],
+ ['Schwarzes Tor',35.6,20.1,1,'Morannon, Eingang nach Mordor.',.28,-.15],
+ ['Einsamer Berg',35.6,6.8,1,'Erebor, Zwergenfestung, Tal Thal davor.',.28,-.2],
+ ['Dol Guldur',31.3,12.8,1,'Festung im Süden des Düsterwalds.'],
+ ['Lothlórien',28.7,14.4,1,'Goldener Wald der Elben, Caras Galadhon.',-.28,.1,'end'],
+ ['Taniquetil',4.5,12.0,1,'Höchster Berg Amans, Sitz der Valar.'],
+ ['Hobbingen',13.7,11.3,2,'Auenland mit Beutelsend.',.0,.5,'middle'],
+ ['Bree',17.4,11.4,2,'Menschenstadt an der Kreuzung der Straßen.',.28,.5],
+ ['Wetterspitze',19.6,10.5,2,'Turmruine auf den Wetterbergen.',.0,-.3,'middle'],
+ ['Graue Anfurten',12.0,10.9,2,'Elbenhafen am Golf von Lhûn.',-.28,-.25,'end'],
+ ['Fornost',16.6,7.2,2,'Verfallene Hauptstadt Arnors.'],
+ ['Tharbad',17.8,17.6,2,'Zerstörte Furt am Graufluss.'],
+ ['Osgiliath',33.0,22.6,2,'Geteilte Stadt am Anduin.',0,-.35,'middle'],
+ ['Pelargir',33.2,26.0,2,'Hafenstadt Gondors im Anduin-Delta.'],
+ ['Dol Amroth',28.0,25.2,2,'Küstenburg am Meer.',-.28,.4,'end'],
+ ['Umbar',31.2,28.5,2,'Hafen im Süden.',-.28,.1,'end'],
+ ['Esgaroth',34.9,7.9,2,'Seestadt auf dem Langen See.',.28,.6],
+ ['Thal',35.7,7.4,2,'Stadt unter dem Einsamen Berg.',.28,.5],
+ ['Thranduils Hallen',33.4,8.0,2,'Höhlenreich der Waldelben.',-.28,-.2,'end'],
+ ['Carn Dûm',21.5,4.0,2,'Festung von Angmar.',-.28,-.1,'end'],
+ ['Gundabad',25.2,4.5,2,'Orkberg im Norden des Nebelgebirges.',-.28,-.1,'end'],
+ ['Cirith Ungol',35.0,21.7,2,'Pass und Turm über Mordor.',-.28,-.15,'end'],
+ ['Valmar',3.0,15.2,2,'Stadt der Valar in Aman.'],
+ ['Amon Hen',30.7,17.7,3,'Hügel des Auges am Westufer des Nen Hithoel, Trennung der Gefährten.',-.2,.1,'end'],
+ ['Amon Lhaw',31.9,17.1,3,'Hügel des Ohres am Ostufer.',.2,.1],
+ ['Argonath',31.2,16.5,3,'Zwei Königsstatuen am Nordtor des Sees.',-.2,-.1,'end'],
+ ['Rauros-Fälle',31.5,18.7,3,'Wasserfälle am Südende des Nen Hithoel.',.2,.4],
+ ['Cair Andros',33.0,20.7,3,'Befestigte Insel im Anduin.',.2,0],
+ ['Henneth Annûn',34.0,21.3,3,'Versteck-Quelle der Waldläufer in Ithilien.',.2,0],
+ ['Dunharrow',28.9,21.0,3,'Bergfestung am Eingang der Pfade der Toten.',-.2,.45,'end'],
+ ['Erech',27.8,22.9,3,'Hügel mit dem Schwarzen Stein.',-.2,.4,'end'],
+ ['Furten des Isen',25.2,20.4,3,'Übergang über den Isen.',-.2,.3,'end'],
+ ['Caradhras',26.1,11.8,3,'Roter Berg über dem Pass im Nebelgebirge.',-.2,-.1,'end'],
+ ['Eregion',24.4,15.6,3,'Ruinen von Ost-in-Edhil, Land der Stechpalmen.',0,.5,'middle'],
+ ['Annúminas',15.3,7.7,3,'Verfallene Königsstadt am See Nenuial.',-.2,.4,'end'],
+ ['Turmberge',12.8,9.9,3,'Emyn Beraid mit den Elbentürmen.',0,-.3,'middle'],
+ ['Hügelgräber',15.7,12.4,3,'Grabhügel der Barrow-downs.',.2,.5],
+ ['Bockland',15.3,11.7,3,'Hobbit-Land am Brandywein.',.2,-.1],
+ ['Tom Bombadils Haus',14.5,13.1,3,'Haus am Rand des Alten Waldes.',-.2,.5,'end'],
+ ['Schwertelfelder',28.9,11.5,3,'Gladden Fields am Anduin.',-.2,.1,'end'],
+ ['Beorns Haus',29.2,9.4,3,'Haus des Gestaltwandlers vor dem Düsterwald.',-.2,.3,'end'],
+ ['Dorwinion',37.9,14.9,3,'Weinland am Westufer des Meeres von Rhûn.',.2,.5],
+ ['Kap Forochel',12.9,3.9,3,'Nördlichstes Kap im Westen, Eisbucht.',.2,.1],
+ ['Tolfalas',30.3,27.2,3,'Insel in der Bucht von Belfalas.',-.2,.1,'end'],
+ ['Alqualondë',5.3,16.5,3,'Hafen der Teleri an der Küste Amans.',.2,.6],
+ ['Drúadan-Wald',30.4,20.4,3,'Wald der Wilden Menschen.',.2,-.2],
+ ['Armenelos',6.6,25.7,1,'Königsstadt Númenors am Fuß des Meneltarma.',.28,.5],
+ ['Meneltarma',6.2,24.8,1,'Heiliger Berg in der Mitte der Insel Númenor.',0,-.55,'middle'],
+ ['Rómenna',8.3,25.1,2,'Osthafen Númenors, Richtung Mittelerde.',.28,.1],
+ ['Andúnië',4.1,25.9,2,'Westhafen Númenors, Richtung Aman.',-.28,.2,'end'],
+ ['Tirion',4.6,15.9,2,'Elbenstadt auf dem Hügel Túna.',-.28,.5,'end'],
+ ['Avallónë',6.7,13.6,2,'Hafen auf Tol Eressëa.',.0,.8,'middle'],
+ ['Michelbinge',13.2,11,2,'Hauptort des Auenlandes bei den Weißen Hügeln.',-0.2,-0.15,'end'],
+ ['Wasserau',14.1,11.5,3,'Dorf am Wasser mit Festwiese und Partybaum.',0.2,0.5,'start'],
+ ['Furt des Bruinen',23.6,11.7,3,'Furt unterhalb von Bruchtal, hier ruft Arwen die Flut.',-0.2,0.45,'end'],
+ ['Trollhöhen',22.4,10.7,3,'Trollwälder und Trolllichtung an der Großen Oststraße.',0,-0.3,'middle'],
+ ['Hoher Pass',25.6,9.6,3,'Gebirgspass der Zwerge über das Nebelgebirge.',-0.2,-0.3,'end'],
+ ['Goblinstadt',25.9,8.8,3,'Höhlenstadt der Orks unter dem Nebelgebirge.',-0.2,-0.15,'end'],
+ ['Westtor von Moria',26.1,13.4,3,'Türen von Durin und See am Westtor.',-0.2,0.55,'end'],
+ ['Spiegelsee',27.1,13.5,3,'Kheled-zâram am Osttor von Moria, Quelle des Silberlaufs.',0.2,0.5,'start'],
+ ['Cerin Amroth',29.2,14.2,3,'Hügel mit Mallorn-Kreis am Rand von Lothlórien.',0.2,0.55,'start'],
+ ['Karrik',28.6,8.7,3,'Felsinsel im Anduin, Treffpunkt vor Beorns Haus.',-0.2,-0.25,'end'],
+ ['Rhosgobel',31,11.6,3,'Haus Radagasts am Rand des Düsterwalds.',-0.2,0.4,'end'],
+ ['Rabenberg',36.9,6.3,3,'Wachposten über Thal.',.2,-.1,'start'],
+ ['Dáins Hallen',40.5,5.7,3,'Zwergenreich der Eisenberge.',0.2,0.4,'start'],
+ ['Schlimmheide',29.6,4.8,3,'Einöde der Drachen nördlich des Düsterwalds.',0,0.5,'middle'],
+ ['Belegost und Nogrod',11.2,8.5,3,'Zwergenstädte der Blauen Berge.',-0.2,0.1,'end'],
+ ['Dwimorberg',28.3,21.7,3,'Berg mit den Toren der Pfade der Toten.',-0.2,0.55,'end'],
+ ['Amon Dîn',31.1,21.4,3,'Erster Leuchtfeuerberg vor Minas Tirith.',0.2,-0.25,'start'],
+ ['Aldburg',30.7,19.4,3,'Feste der Ostfold, Heimat Éomers.',0.2,-0.25,'start'],
+ ['Harlond',32.5,23.4,3,'Hafen am Anduin südlich von Minas Tirith.',0.2,0.45,'start'],
+ ['Emyn Arnen',33.9,23.9,3,'Hügelland Ithiliens, Heimat der Fürsten von Ithilien.',0.2,0.35,'start'],
+ ['Torech Ungol',35.2,22.1,3,'Shelobs Lager am Pass von Cirith Ungol.',-0.2,0.4,'end'],
+ ['Udûn',36.1,20.9,3,'Tal hinter dem Schwarzen Tor, Isenmaul.',0.2,0.2,'start'],
+ ['Linhir',27,24.7,3,'Hafenstadt an der Mündung der Gilrain.',-0.2,0.3,'end'],
+ ['Beutelsend',13.55,11.15,3,'Bilbos und Frodos Haus am Hügel in Hobbingen.',-0.2,-0.2,'end',1],
+ ['Krickloch',15.5,11.9,3,'Frodos Haus im Bockland, Ausgangspunkt der Reise.',0.2,0.35,'start'],
+ ['Parth Galen',30.95,18.25,3,'Rasenfläche am Westufer des Nen Hithoel, hier zerbricht die Gemeinschaft.',-0.2,0.45,'end'],
+ ['Eilenach',30.6,20.95,3,'Leuchtfeuer von Gondor im Drúadan-Wald.',0.0,0.5,'middle'],
+ ['Nardol',30.25,20.95,3,'Leuchtfeuer von Gondor.',-0.05,-0.25,'middle',1],
+ ['Erelas',29.9,20.9,3,'Leuchtfeuer von Gondor.',0.0,0.5,'middle',1],
+ ['Min-Rimmon',29.55,20.75,3,'Leuchtfeuer von Gondor.',-0.05,-0.25,'middle',1],
+ ['Calenhad',29.25,20.6,3,'Leuchtfeuer von Gondor an der Grenze zu Rohan.',-0.2,-0.05,'end',1],
+ ['Halifirien',28.95,20.45,3,'Letzter Hügel der Leuchtfeuer, heiliger Berg an der Grenze zu Rohan.',-0.2,-0.2,'end'],
+ ['Calembel',28.6,23.5,3,'Stadt in Lamedon am Ciril.',-0.2,0.3,'end'],
+ ['Durthang',35.25,20.7,3,'Orkfestung im Norden der Ephel Dúath.',-0.2,-0.15,'end'],
+ ['Adlerhorst',26.4,8.3,3,'Horste der Adler im Nebelgebirge, hier rettet Gwaihir die Gefährten.',-0.2,-0.2,'end'],
+ ['Rammas Echor',33.15,24.3,3,'Die große Mauer um das Pelennor, Ringmauer folgt mit Stufe 4.',0.2,0.3,'start']
+];
+var labels=[ // Text, x, y, Größe, Stil
+ ['FORODWAITH',24,1.4,.9,'r'],['ERIADOR',17.3,14.6,.9,'r'],['ENEDWAITH',19.5,20.9,.7,'r'],['ROHAN',28.7,19.0,.65,'r'],
+ ['GONDOR',29.8,24.2,.75,'r'],['MORDOR',37.8,25.6,.85,'r'],['HARAD',36.0,29.0,.9,'r'],['WILDERLAND',38.0,11.8,.6,'r'],
+ ['RHÛN',42.4,17.2,.8,'r'],['AMAN',3.2,19.4,.7,'r'],['NÚMENOR',10.2,27.3,.7,'r'],['KHAND',43.7,24.7,.4,'r'],['Núrn',40.2,28.0,.35,'r'],['Himling',8.9,5.1,.3,'w'],['Meer von Núrnen',41.7,28.1,.3,'w'],['Pelennor',32.6,23.3,.3,'m'],['LINDON',10.6,9.0,.3,'r'],['DUNLAND',22.8,17.4,.4,'r'],
+ ['Belegaer, das Große Meer',9.0,21.6,.5,'w'],['Südmeer',28.5,28.6,.5,'w'],['Meer von Rhûn',40.5,14.4,.4,'w'],
+ ['Nebelgebirge',27.5,7.2,.4,'m'],['Blaue Berge',10.7,6.2,.35,'me'],['Graue Berge',32.5,2.8,.38,'m'],['Weiße Berge',26.2,22.8,.4,'m'],
+ ['Aschengebirge',40.6,19.8,.38,'m'],['Schattengebirge',34.2,25.0,.35,'me'],['Eisenberge',40.4,5.3,.35,'m'],['Düsterwald',31.8,10.2,.6,'f'],
+ ['Fangorn',28.2,17.0,.35,'f'],['Auenland',14.1,10.2,.35,'m'],['Anduin',28.5,9.6,.32,'w2'],['Gorgoroth',38.6,24.7,.4,'ash'],
+ ['Totensümpfe',33.9,19.5,.3,'m'],['Braune Lande',31.7,15.9,.32,'m'],
+ ['Dunland',23.7,18.3,.3,'r'],['Lebennin',31.7,25.2,.28,'r'],['Lossarnach',30.7,23.4,.22,'r'],['Anfalas',26.5,24.5,.25,'r'],['Harondor',34.6,25.8,.25,'r'],['Dagorlad',36.6,17.8,.3,'m'],['Emyn Muil',33.0,16.2,.28,'m'],['Nen Hithoel',31.3,17.4,.28,'w'],['Ithilien',33.9,22.6,.25,'f'],['Lange Marschen',35.6,10.1,.25,'m'],['Alter Wald',13.9,13.8,.25,'f'],['Schlimmheide',30.0,5.2,.25,'m']
+];
+
+/* ---------- Westmeer: ab x = 8,55 liegt alles 5,0 weiter östlich ---------- */
+var XI=8.55,XW=5.0;
+function sx(x){return x>=XI?x+XW:x;}
+function sP(p){return p.map(function(q){return [sx(q[0])].concat(q.slice(1));});}
+coast=sP(coast);gulf=sP(gulf);
+tints.forEach(function(t){t.p=sP(t.p);});forests.forEach(function(t){t.p=sP(t.p);});
+rivers.forEach(function(r){r.p=sP(r.p);});lakes.forEach(function(l){l[0]=sx(l[0]);});
+chains.forEach(function(c){c.p=sP(c.p);});roads=roads.map(sP);
+sites.forEach(function(q){q[1]=sx(q[1]);});
+labels.forEach(function(l){if(l[0]!=='NÚMENOR')l[1]=sx(l[1]);});
+
+/* ---------- Zeichnen ---------- */
+var gSea=el('sea'),gLand=el('land'),gTerr=el('terr'),gWater=el('water'),gRoads=el('roads'),gMtn=el('mtn'),gSites=el('sites'),gLabels=el('labels'),gGrid=el('grid');
+gSea.innerHTML='<rect x="-2" y="-2" width="55" height="34" fill="#a9c9d8"/>';
+var landPath=cr(coast,false)+'L51,31L51,-1Z';
+gLand.innerHTML='<path d="'+landPath+'" fill="#cfd9a8" stroke="#7b8a5c" stroke-width=".05"/><path d="'+cr(aman,true)+'" fill="#cfd9a8" stroke="#7b8a5c" stroke-width=".05"/><ellipse cx="7.2" cy="13.6" rx=".6" ry=".9" fill="#cfd9a8" stroke="#7b8a5c" stroke-width=".05"/><ellipse cx="13.9" cy="5.6" rx=".3" ry=".22" fill="#cfd9a8" stroke="#7b8a5c" stroke-width=".05"/><ellipse cx="35.3" cy="27.2" rx=".5" ry=".32" fill="#cfd9a8" stroke="#7b8a5c" stroke-width=".05"/><path d="'+cr(numenor,true)+'" fill="#bcd98f" stroke="#7b8a5c" stroke-width=".05"/><path d="'+cr(gulf,true)+'" fill="#a9c9d8"/>';
+var t='';
+tints.forEach(function(x){t+='<path d="'+(x.s?poly(x.p):cr(x.p,true))+'" fill="'+x.c+'" opacity="'+(x.s?'1':'.85')+'"/>';});
+forests.forEach(function(x){t+='<path d="'+cr(x.p,true)+'" fill="'+x.c+'" opacity=".55"/>'+trees(x.p,x.n,x.t,.075);});
+t+='<circle cx="42.6" cy="23.3" r=".9" fill="url(#lava)"/>';
+gTerr.innerHTML=t;
+var w='<defs><radialGradient id="lava"><stop offset="0" stop-color="#ff8a1f" stop-opacity=".9"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/></radialGradient></defs>';
+rivers.forEach(function(r){w+='<path d="'+cr(r.p,false)+'" fill="none" stroke="#5b94b5" stroke-width="'+r.w+'" stroke-linecap="round"/>';});
+lakes.forEach(function(l){w+='<ellipse cx="'+l[0]+'" cy="'+l[1]+'" rx="'+l[2]+'" ry="'+l[3]+'" fill="#a9c9d8" stroke="#5b94b5" stroke-width=".04"/>';});
+gWater.innerHTML=w;
+var rd='';roads.forEach(function(r){rd+='<path d="'+cr(r,false)+'" fill="none" stroke="#7a4f2a" stroke-width=".05" stroke-dasharray=".18 .1"/>';});
+gRoads.innerHTML=rd;
+var all=[];chains.forEach(function(c){all=all.concat(chain(c.p,c.st,c.s));});
+all.push({x:42.6,y:23.3,s:.62});all.push({x:6.2,y:25.0,s:.4});
+gMtn.innerHTML=peaks(all,'#8c7b68','#5f5244');
+var sh='';
+sites.forEach(function(s,i){
+  var big=s[3]===1,dx=s[5]===undefined?.28:s[5],dy=s[6]===undefined?.15:s[6],an=s[7]||'start';
+  sh+='<g class="site" data-i="'+i+'" style="cursor:pointer"><title>'+s[0]+'</title>';
+  sh+=s[3]===3?'<circle cx="'+s[1]+'" cy="'+s[2]+'" r=".09" fill="#6a5a46" stroke="#fff" stroke-width=".04"/>':big?'<path d="M'+s[1]+','+(s[2]-.28)+'L'+(s[1]+.24)+','+s[2]+'L'+s[1]+','+(s[2]+.28)+'L'+(s[1]-.24)+','+s[2]+'Z" fill="#c2352f" stroke="#fff" stroke-width=".05"/>':'<circle cx="'+s[1]+'" cy="'+s[2]+'" r=".14" fill="#2d2a26" stroke="#fff" stroke-width=".05"/>';
+  sh+='<circle cx="'+s[1]+'" cy="'+s[2]+'" r=".5" fill="transparent"/>';
+  sh+=s[8]?'</g>':'<text x="'+(s[1]+dx)+'" y="'+(s[2]+dy)+'" text-anchor="'+an+'" font-size="'+(big?.5:s[3]===3?.32:.4)+'" font-weight="'+(big?700:500)+'" fill="#1d1a16" stroke="rgba(255,255,255,.75)" stroke-width=".11" paint-order="stroke" font-family="Source Sans 3,system-ui,sans-serif">'+s[0]+'</text></g>';
+});
+gSites.innerHTML=sh;
+var lb='';
+labels.forEach(function(l){
+  var st=l[4],fill='rgba(30,26,20,.42)',ls='.25',it='normal',halo='none';
+  if(st==='w'||st==='w2'){fill='#2f6384';it='italic';ls='.05';}
+  if(st==='m'||st==='me'){fill='#4a3f33';it='italic';ls='.04';}
+  if(st==='f'){fill='#e9f2d6';it='italic';ls='.04';}
+  if(st==='ash'){fill='#d8c8bb';it='italic';ls='.1';}
+  lb+='<text x="'+l[1]+'" y="'+l[2]+'" font-size="'+l[3]+'" text-anchor="'+(st==='me'?'end':'middle')+'" fill="'+fill+'" font-style="'+it+'" letter-spacing="'+ls+'" font-family="Cinzel,Georgia,serif" style="pointer-events:none">'+l[0]+'</text>';
+});
+gLabels.innerHTML=lb;
+var gr='';
+for(var gx=5;gx<50;gx+=5){gr+='<line x1="'+gx+'" y1="0" x2="'+gx+'" y2="30" stroke="rgba(30,26,20,.28)" stroke-width=".03" stroke-dasharray=".2 .2"/><text x="'+(gx+.1)+'" y=".45" font-size=".34" fill="#2b2418">'+nf.format(gx*1000)+'</text>';}
+for(var gy=5;gy<30;gy+=5){gr+='<line x1="0" y1="'+gy+'" x2="50" y2="'+gy+'" stroke="rgba(30,26,20,.28)" stroke-width=".03" stroke-dasharray=".2 .2"/><text x=".1" y="'+(gy-.1)+'" font-size=".34" fill="#2b2418">'+nf.format(gy*1000)+'</text>';}
+gr+='<rect x="1" y="28.6" width="5" height=".12" fill="#1d1a16"/><text x="1" y="28.35" font-size=".4" fill="#1d1a16" font-weight="700">5.000 Blöcke</text>';
+gGrid.innerHTML=gr;
+gGrid.style.display='none';
+
+/* ---------- Ebenen, Legende, Liste ---------- */
+var lay=[['Gelände','terr',1],['Gebirge','mtn',1],['Gewässer','water',1],['Straßen','roads',1],['Orte','sites',1],['Namen','labels',1],['Raster','grid',0]];
+var lh='';lay.forEach(function(l){lh+='<label><input type="checkbox" data-g="'+l[1]+'"'+(l[2]?' checked':'')+'> '+l[0]+'</label>';});
+document.getElementById('layers').innerHTML=lh;
+document.getElementById('layers').addEventListener('change',function(e){var g=document.getElementById(e.target.getAttribute('data-g'));if(g)g.style.display=e.target.checked?'':'none';});
+var leg=[['#a9c9d8','Meer, Seen'],['#cfd9a8','Land'],['#2f5a3a','Düsterwald'],['#4f8a4a','Wälder'],['#c9b24a','Lothlórien'],['#9fd16f','Auenland'],['#b6d684','Rohan'],['#dcd08f','Gondor'],['#6b5a52','Mordor'],['#e3c47f','Harad'],['#d6c98c','Rhûn'],['#eaf1f4','Eis, Forodwaith'],['#c2352f','Wahrzeichen'],['#2d2a26','Ort']];
+var lg='';leg.forEach(function(l){lg+='<span><i style="background:'+l[0]+'"></i>'+l[1]+'</span>';});
+document.getElementById('legend').innerHTML=lg;
+var ul=document.getElementById('sitelist'),lh2='<li class="grp">Stufe 1, Wahrzeichen</li>';
+sites.forEach(function(s,i){if(s[3]===1)lh2+='<li><button data-i="'+i+'">'+s[0]+'<small>'+nf.format(Math.round(s[1]*1000))+' / '+nf.format(Math.round(s[2]*1000))+'</small></button></li>';});
+lh2+='<li class="grp">Stufe 2, mittlere Orte</li>';
+sites.forEach(function(s,i){if(s[3]===2)lh2+='<li><button data-i="'+i+'">'+s[0]+'<small>'+nf.format(Math.round(s[1]*1000))+' / '+nf.format(Math.round(s[2]*1000))+'</small></button></li>';});
+lh2+='<li class="grp">Stufe 3, Landmarken (neu)</li>';
+sites.forEach(function(s,i){if(s[3]===3)lh2+='<li><button data-i="'+i+'">'+s[0]+'<small>'+nf.format(Math.round(s[1]*1000))+' / '+nf.format(Math.round(s[2]*1000))+'</small></button></li>';});
+ul.innerHTML=lh2;
+
+/* ---------- Auswahl ---------- */
+var ring=document.createElementNS(NS,'circle');ring.setAttribute('r','.42');ring.setAttribute('fill','none');ring.setAttribute('stroke','#e0a93f');ring.setAttribute('stroke-width','.09');ring.style.display='none';ring.style.pointerEvents='none';gSites.appendChild(ring);
+function pick(i,zoom){
+  var s=sites[i];
+  ring.setAttribute('cx',s[1]);ring.setAttribute('cy',s[2]);ring.style.display='';
+  document.getElementById('info').innerHTML='<h2>Ort</h2><b>'+s[0]+'</b><div class="meta">X '+nf.format(Math.round(s[1]*1000))+' · Z '+nf.format(Math.round(s[2]*1000))+' (ab Nordwestecke)</div><div>'+s[4]+'</div><div class="meta" style="margin-top:6px">'+(s[3]===1?S1:s[3]===2?S2:S3)+'</div>';
+  if(zoom){vb.w=12;vb.x=s[1]-6;vb.y=s[2]-4;clampVB();setVB();}
+}
+
+/* ---------- Zoom und Verschieben ---------- */
+var vb={x:0,y:0,w:50,h:30};
+function clampVB(){vb.w=Math.max(5,Math.min(50,vb.w));vb.h=vb.w*3/5;vb.x=Math.max(0,Math.min(50-vb.w,vb.x));vb.y=Math.max(0,Math.min(30-vb.h,vb.y));}
+function setVB(){svg.setAttribute('viewBox',vb.x+' '+vb.y+' '+vb.w+' '+vb.h);}
+var box=document.getElementById('box');
+function toMap(cx,cy){var r=svg.getBoundingClientRect();return[vb.x+(cx-r.left)/r.width*vb.w,vb.y+(cy-r.top)/r.height*vb.h];}
+function zoomAt(k,mx,my){var nw=Math.max(5,Math.min(50,vb.w*k));var f2=nw/vb.w;vb.x=mx-(mx-vb.x)*f2;vb.y=my-(my-vb.y)*f2;vb.w=nw;clampVB();setVB();}
+box.addEventListener('wheel',function(e){e.preventDefault();var p=toMap(e.clientX,e.clientY);zoomAt(e.deltaY<0?.8:1.25,p[0],p[1]);},{passive:false});
+document.getElementById('zin').onclick=function(){zoomAt(.7,vb.x+vb.w/2,vb.y+vb.h/2);};
+document.getElementById('zout').onclick=function(){zoomAt(1.4,vb.x+vb.w/2,vb.y+vb.h/2);};
+document.getElementById('zreset').onclick=function(){vb={x:0,y:0,w:50,h:30};setVB();};
+var drag=null,moved=false;
+box.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y};moved=false;box.classList.add('drag');});
+window.addEventListener('pointermove',function(e){
+  if(drag){var r=svg.getBoundingClientRect();var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;vb.x=drag.vx-dx/r.width*vb.w;vb.y=drag.vy-dy/r.height*vb.h;clampVB();setVB();}
+  var r2=box.getBoundingClientRect();
+  if(e.clientX>=r2.left&&e.clientX<=r2.right&&e.clientY>=r2.top&&e.clientY<=r2.bottom){var p=toMap(e.clientX,e.clientY);document.getElementById('hud').textContent='X '+nf.format(Math.round(p[0]*1000))+' · Z '+nf.format(Math.round(p[1]*1000));}
+});
+window.addEventListener('pointerup',function(){drag=null;box.classList.remove('drag');});
+svg.addEventListener('click',function(e){if(moved)return;var g=e.target.closest?e.target.closest('.site'):null;if(g)pick(+g.getAttribute('data-i'),false);});
+ul.addEventListener('click',function(e){var b=e.target.closest('button');if(b)pick(+b.getAttribute('data-i'),true);});
+})();
+</script>
+</body>
+</html>
