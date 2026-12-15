@@ -40,12 +40,38 @@ WL = remap(np.load(os.path.join(OUT, 'wasser_v5.npz'))['wasserspiegel'].astype(n
 K = {int(k): v for k, v in json.load(open(os.path.join(BIO, 'biom_klassen.json'), encoding='utf-8')).items()}
 H_PX, W_PX = HGT.shape
 HSPL = ndi.spline_filter(HGT, order=3)
+# Seen: Pegel hoechstens so hoch wie das niedrigste Ufergelaende (Ueberlaufhoehe), sonst steht Wasser auf dem Hang
+_lab, _nl = ndi.label(M['see'])
+for _i in range(1, _nl + 1):
+    _m = _lab == _i
+    _ring = ndi.binary_dilation(_m, iterations=2) & ~ndi.binary_dilation(_m, iterations=0) & ~_m
+    if _ring.any():
+        _spill = float(np.percentile(HGT[_ring], 10)) - 0.5
+        _cur = WL[_m & np.isfinite(WL)]
+        if _cur.size and _spill < _cur.max():
+            WL[_m] = np.minimum(np.where(np.isfinite(WL[_m]), WL[_m], _spill), _spill)
 # Binnengewaesser (Fluss, Bach, See) mit Pegel. WLALL: Pegel des naechsten Binnengewaessers, DR: Abstand dazu in Pixeln.
 _inl = (M['fluss'] | M['bach'] | M['see']) & np.isfinite(WL)
 _d, _ix = ndi.distance_transform_edt(~_inl, return_indices=True)
 WLALL = WL[_ix[0], _ix[1]]
 DR = _d.astype(np.float32)
 del _d, _ix
+# Flusspegel entlang des Laufs geglaettet (Gefaelle statt Pixelstufen); Seen behalten ihren flachen Pegel
+_rv = (M['fluss'] | M['bach']) & np.isfinite(WL)
+_num = ndi.gaussian_filter(np.where(_rv, WL, 0).astype(np.float32), 1.2)
+_den = ndi.gaussian_filter(_rv.astype(np.float32), 1.2)
+WLRS = np.where(_den > 0.02, _num / np.maximum(_den, 1e-6), WLALL).astype(np.float32)
+_gy, _gx = np.gradient(WLRS)
+RGM = ndi.gaussian_filter((np.hypot(_gx, _gy) / BPP).astype(np.float32), 1.0)    # Flussgefaelle je Block
+# Flussbreite waechst vom Quellkopf aus mit dem Einzugsgebiet: am Kopf schmal, ab dem 4-fachen der Schwelle voll breit
+_ap = os.path.join(OUT, 'abfluss_v5.npz')
+if os.path.exists(_ap):
+    _sw = np.clip(np.sqrt(np.load(_ap)['abfluss'] / 30000.0) - 1.0, 0, 1)
+else:
+    _sw = np.ones(HGT.shape)
+SWR = ndi.gaussian_filter(ndi.maximum_filter(np.where(M['fluss'], _sw, 0).astype(np.float32), size=5), 1.0)
+DRR = ndi.distance_transform_edt(~(M['fluss'] | M['bach'])).astype(np.float32)     # Abstand zur Flussmitte (Pixel)
+DRL = ndi.distance_transform_edt(~M['see']).astype(np.float32)                                             # Abstand zum See
 LKD = ndi.distance_transform_edt(M['see']).astype(np.float32)          # Tiefe im See in Pixeln vom Ufer
 LK = ndi.gaussian_filter(M['see'].astype(np.float32), 0.8)
 FR = ndi.gaussian_filter(M['fluss'].astype(np.float32), 0.9)
@@ -227,24 +253,24 @@ def t_mallorn(rnd):
     return v
 import math
 _r = random.Random(4711)
-TEMPL = {
-    'oak': [_tpl(t_oak(_r, 'oak', h)) for h in (4, 5, 5, 6, 6, 7)],
-    'birch': [_tpl(t_oak(_r, 'birch', h)) for h in (5, 6, 6, 7, 7, 8)],
-    'spruce': [_tpl(t_spruce(_r, h)) for h in (6, 7, 8, 9, 10, 11)],
-    'dark_oak': [_tpl(t_darkoak(_r, h)) for h in (5, 6, 6, 7, 7, 8)],
-    'cypress': [_tpl(t_cypress(_r, h)) for h in (8, 9, 10, 11, 12)],
-    'acacia': [_tpl(t_acacia(_r, h)) for h in (5, 5, 6, 6)],
-    'mallorn': [_tpl(t_mallorn(_r)) for _ in range(6)],
-}
-SPECIES = ['oak', 'birch', 'spruce', 'dark_oak', 'cypress', 'acacia']
-# Baeume: Klasse -> (Dichte je 5x5-Zelle, Gewichte oak, birch, spruce, dark_oak, cypress, acacia, Baumgrenze Y)
-TREES = {10: (.22, (0, 0, 1, 0, 0, 0), 215), 13: (.03, (.6, .1, .3, 0, 0, 0), 230), 17: (.08, (1, 0, 0, 0, 0, 0), 120),
-         18: (.40, (0, 0, .25, .75, 0, 0), 200), 19: (.40, (.65, .15, 0, .2, 0, 0), 200), 20: (.05, (0, 1, 0, 0, 0, 0), 200),
-         21: (.30, (.8, .1, 0, .1, 0, 0), 200), 22: (.12, (.2, 0, 0, 0, .8, 0), 200), 23: (.35, (.55, .35, .1, 0, 0, 0), 215),
-         24: (.03, (1, 0, 0, 0, 0, 0), 200), 25: (.004, (1, 0, 0, 0, 0, 0), 200), 26: (.04, (.1, 0, 0, 0, .9, 0), 200),
-         27: (.004, (.7, .3, 0, 0, 0, 0), 215), 28: (.004, (0, 0, 0, 0, 0, 1), 200), 30: (.02, (0, 0, 0, 0, 0, 1), 200),
-         32: (.015, (.2, .8, 0, 0, 0, 0), 215), 33: (.08, (.5, 0, 0, 0, .5, 0), 200)}
-TP = np.zeros(256); TLINE = np.zeros(256); SPW = np.zeros((256, 6))
+import elemente
+SPECIES = ['oak', 'beech', 'birch', 'willow', 'spruce', 'pine', 'ancient', 'cypress', 'olive', 'stonepine', 'palm', 'dead']
+TEMPL = {art: [_tpl(v) for v in elemente.baum_varianten(art)] for art in SPECIES}
+TEMPL['mallorn'] = [_tpl(t_mallorn(_r)) for _ in range(6)]
+# Baeume: Klasse -> (Dichte je 5x5-Zelle, Gewichte je Art in der Reihenfolge von SPECIES, Baumgrenze Y)
+#          oak  beech birch willow spruce pine ancient cypress olive stonepine palm dead
+def _w(**k): return tuple(k.get(a, 0) for a in SPECIES)
+TREES = {10: (.22, _w(spruce=.85, pine=.15), 215), 13: (.03, _w(oak=.35, beech=.15, birch=.1, spruce=.3, pine=.1), 230),
+         17: (.08, _w(oak=.2, beech=.2, pine=.1, olive=.1, stonepine=.1, birch=.3), 120),
+         18: (.40, _w(spruce=.3, oak=.2, beech=.2, pine=.15, ancient=.05, birch=.1), 200),
+         19: (.40, _w(oak=.4, beech=.25, birch=.15, ancient=.05, pine=.05, spruce=.1), 200), 20: (.05, _w(birch=.6, beech=.4), 200),
+         21: (.30, _w(oak=.5, beech=.3, birch=.1, ancient=.1), 200), 22: (.12, _w(oak=.2, cypress=.5, olive=.3), 200),
+         23: (.35, _w(oak=.35, beech=.2, birch=.3, spruce=.1, pine=.05), 215), 24: (.03, _w(oak=.6, birch=.2, beech=.2), 200),
+         25: (.004, _w(oak=.7, beech=.3), 200), 26: (.04, _w(cypress=.7, olive=.2, oak=.1), 200),
+         27: (.004, _w(oak=.5, beech=.2, birch=.3), 215), 28: (.004, _w(olive=.5, pine=.3, palm=.2), 200),
+         30: (.02, _w(olive=.4, palm=.4, stonepine=.2), 200), 32: (.015, _w(birch=.5, beech=.3, oak=.2), 215),
+         33: (.08, _w(oak=.4, olive=.2, cypress=.4), 200)}
+TP = np.zeros(256); TLINE = np.zeros(256); SPW = np.zeros((256, len(SPECIES)))
 for c, (p, w, tl) in TREES.items():
     TP[c] = p; TLINE[c] = tl; SPW[c] = np.cumsum(np.array(w, float) / max(sum(w), 1e-9))
 # Mallorn-Raster (18 Bloecke): Lothlorien dicht, Aman locker
@@ -279,13 +305,24 @@ P_BUSH, P_DEAD, P_MUSH1, P_MUSH2, P_CACT = bid('oak_leaves[distance=1,persistent
 P_SEAGRASS, SAND_ID, SANDST = bid('seagrass'), bid('sand'), bid('sandstone')
 for nm in ('stone', 'andesite', 'tuff', 'gravel'): bid(nm)
 LOGS = {bid(n) for n in ('oak_log', 'birch_log', 'spruce_log', 'dark_oak_log', 'acacia_log')}
-_NB = len(NAMES) + 64
-PLANTM = np.zeros(_NB, bool); LEAFM = np.zeros(_NB, bool)
-for i, nm in enumerate(NAMES):
-    base = nm.split('[')[0].replace('minecraft:', '')
-    if base in ('short_grass', 'tall_grass', 'fern', 'large_fern', 'dead_bush', 'seagrass', 'red_mushroom', 'brown_mushroom', 'dandelion', 'poppy',
-                'cornflower', 'oxeye_daisy', 'azure_bluet', 'red_tulip', 'allium', 'lily_of_the_valley'): PLANTM[i] = True
-    if base.endswith('_leaves'): LEAFM[i] = True
+FLOW = [WATER] + [bid('water[level=%d]' % k) for k in range(1, 9)]       # Index = Stufe, 8 = fallend
+_PFLANZEN = ('short_grass', 'tall_grass', 'fern', 'large_fern', 'dead_bush', 'seagrass', 'red_mushroom', 'brown_mushroom', 'dandelion', 'poppy',
+             'cornflower', 'oxeye_daisy', 'azure_bluet', 'red_tulip', 'allium', 'lily_of_the_valley', 'moss_carpet', 'vine', 'sweet_berry_bush',
+             'wheat', 'carrots', 'potatoes', 'torch', 'cobweb', 'lantern', 'flower_pot', 'candle')
+_NB = 0
+FLUIDM = PLANTM = LEAFM = None
+def _masks():
+    """Block-Masken fuer alle bisher registrierten Bloecke neu anlegen (Elemente fuehren neue Bloecke ein)."""
+    global _NB, FLUIDM, PLANTM, LEAFM
+    if _NB == len(NAMES) and FLUIDM is not None: return
+    _NB = len(NAMES)
+    FLUIDM = np.zeros(_NB + 1, bool); PLANTM = np.zeros(_NB + 1, bool); LEAFM = np.zeros(_NB + 1, bool)
+    for _i in FLOW: FLUIDM[_i] = True
+    for i, nm in enumerate(NAMES):
+        base = nm.split('[')[0].replace('minecraft:', '')
+        if base in _PFLANZEN: PLANTM[i] = True
+        if base.endswith('_leaves'): LEAFM[i] = True
+_masks()
 
 # ------------------------------------------------------------------ Region berechnen
 def region_arrays(rx, rz):
@@ -305,12 +342,16 @@ def region_arrays(rx, rz):
     bxw = bx + 25 * vnoise(bx, bz, 150, 25); bzw = bz + 25 * vnoise(bx, bz, 150, 26)
     bio = BIOSM[np.clip(np.rint(bzw / BPP - 0.5).astype(int), 0, H_PX - 1), np.clip(np.rint(bxw / BPP - 0.5).astype(int), 0, W_PX - 1)]
     lava = LAVA[np.clip(np.rint(pz).astype(int), 0, H_PX - 1), np.clip(np.rint(px).astype(int), 0, W_PX - 1)]
-    wlv = ndi.map_coordinates(WLALL, [pz, px], order=1, mode='nearest')
+    wlv_l = ndi.map_coordinates(WLALL, [pz, px], order=1, mode='nearest')
+    wlv_r = ndi.map_coordinates(WLRS, [pz, px], order=1, mode='nearest')
     dr = ndi.map_coordinates(DR, [pz, px], order=1, mode='nearest')
     lkd = ndi.map_coordinates(LKD, [pz, px], order=1, mode='nearest')
     lk = ndi.map_coordinates(LK, [pz, px], order=1, mode='nearest')
     fr = ndi.map_coordinates(FR, [pz, px], order=1, mode='nearest')
     fb = ndi.map_coordinates(FB, [pz, px], order=1, mode='nearest')
+    wlv = np.where(lk > 0.25, wlv_l, wlv_r)
+    swv = np.clip(ndi.map_coordinates(SWR, [pz, px], order=1, mode='nearest') * 1.0, 0, 1)
+    tb = 0.20 - 0.10 * swv; tc = 0.32 - 0.07 * swv             # Schwellen auf der geglaetteten Maske: schmal am Quellkopf, breit flussabwaerts
     sea = hh < SEA - 0.5
     # Feindetail, stetig ueber Regionen; im Gebirge kraeftig mit Graten
     rough = 0.35 + np.clip((hh - 100) / 150.0, 0, 1) * 1.65
@@ -320,31 +361,74 @@ def region_arrays(rx, rz):
     inl = ~sea
     S = hh + det
     # Taeler: das Gelaende steigt vom Gewaesser aus hoechstens mit 0,6 Bloecken je Block an (kein Canyon)
-    db = dr * BPP
-    cap = wlv + 2.0 + 0.6 * np.maximum(db - 8.0, 0.0)
+    drr = ndi.map_coordinates(DRR, [pz, px], order=1, mode='nearest')
+    drl = ndi.map_coordinates(DRL, [pz, px], order=1, mode='nearest')
+    db = np.minimum(np.maximum(drr * BPP - (6.0 + 15.0 * swv), 0.0), drl * BPP)      # Abstand zum Ufer, nicht zur Flussmitte
+    cap = wlv + 2.0 + 0.5 * db
     wgt = 1.0 - np.clip((db - 90.0) / 110.0, 0, 1)
     S = np.where(inl, S - wgt * np.maximum(S - cap, 0.0), S)
     S = np.floor(S + 0.5).astype(np.int32)
     lvl = np.rint(wlv).astype(np.int32)
     # Fluesse und Baeche: Rinne mit sanften Ufern
-    bank_r = np.clip((fr - 0.15) / 0.18, 0, 1); bank_b = np.clip((fb - 0.2) / 0.28, 0, 1)
+    bank_r = np.clip((fr - tb) / (tc - tb), 0, 1); bank_b = np.clip((fb - 0.2) / 0.28, 0, 1)
     tgt_r = lvl + 2.0 - bank_r * 4.0
     tgt_b = lvl + 1.2 - bank_b * 2.2
-    riv = (fr > 0.15) & inl; bch = (fb > 0.2) & inl
-    S = np.where(riv, np.minimum(S, np.rint(np.where(fr >= 0.33, lvl - 2, tgt_r)).astype(np.int32)), S)
+    riv = (fr > tb) & inl; bch = (fb > 0.2) & inl
+    S = np.where(riv, np.minimum(S, np.rint(np.where(fr >= tc, lvl - 2, tgt_r)).astype(np.int32)), S)
     S = np.where(bch, np.minimum(S, np.rint(np.where(fb >= 0.48, lvl - 1, tgt_b)).astype(np.int32)), S)
     # Seen: flache Ufer, Boden bis 7 Bloecke tief
     lake = (lk > 0.45) & inl
     depth = 1 + np.clip(lkd * BPP * 0.12, 0, 6)
     S = np.where(lake, np.minimum(S, np.rint(lvl - depth).astype(np.int32)), S)
+    # kleiner Damm: Uferzellen knapp unter dem Pegel auf Pegelhoehe heben (hoechstens 3 Bloecke)
+    dam = inl & ~lake & (drl * BPP < 40) & (S < lvl + 1) & (S >= lvl - 3) & (drl * BPP > 0)
+    S = np.where(dam, lvl + 1, S)
     # Ausserhalb des Wassers nie unter dem Pegel: sonst entstehen eckige Wasserbecken
     wet = riv | bch | lake
+    # Talform: vom tatsaechlichen Wasserrand aus steigt das Land hoechstens mit 0,6 Bloecken je Block (keine Steilufer)
+    wd2, wi2 = ndi.distance_transform_edt(~wet, return_indices=True)
+    cap2 = lvl[wi2[0], wi2[1]] + 2.0 + 0.6 * wd2
+    wg2 = 1.0 - np.clip((wd2 - 90.0) / 110.0, 0, 1)
+    S = np.where(inl & ~wet & wet.any(), np.floor(S - wg2 * np.maximum(S - cap2, 0.0) + 0.5).astype(np.int32), S)
+    # Wasseroberflaeche: stetiger Pegel e; der oberste Block wird als fliessendes Wasser (Stufe 1 bis 7) geschrieben,
+    # damit der Fluss dem Gefaelle folgt und fliessend aussieht. Seen und Meer bleiben Quellbloecke.
+    gmv = ndi.map_coordinates(RGM, [pz, px], order=1, mode='nearest')
+    e = np.where(gmv > 0.02, wlv, np.rint(wlv)) + 0.889            # Gefaelle: stetiger Pegel, flach: ganze Bloecke
+    yt = np.floor(e); hf = e - yt
+    low = hf < 0.0555; hi = hf >= 0.833
+    lev = np.where(hi | low, 0, np.clip(np.rint(8 - 9 * hf), 1, 7)).astype(np.int8)
+    wtop = np.where(low, yt - 1, yt).astype(np.int32)
+    rvc = (riv | bch) & ~lake
+    wlr = np.where(sea, SEA, np.where(lake, lvl, np.where(rvc, wtop, -999))).astype(np.int32)
+    wlev = np.where(rvc & ~sea, lev, 0).astype(np.int8)
+    # Wasserfaelle: faellt der Pegel zum Nachbarn um 2 oder mehr, entsteht dort eine fallende Wassersaeule
+    ft = np.full(wlr.shape, -999, np.int32)
+    for sh in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        nb = np.roll(wlr, sh, (0, 1))
+        hit = (wlr > -900) & (nb > -900) & (wlr != SEA) & (nb - wlr >= 2) & (nb - wlr <= 60)
+        ft = np.where(hit, np.maximum(ft, nb), ft)
+    # Wasserdaemme: trockene Zellen am Ufer, die knapp unter dem Pegel liegen, auf Pegelhoehe heben (Levee, hoechstens 6 Bloecke)
+    # Uferboeschung: liegt das Land neben dem Wasser tiefer als der Pegel, wird es als sanfter Hang (Neigung 0,6) bis zur Wasserkante angehoben,
+    # nie als senkrechte Mauer. Ist der Unterschied groesser als 10 Bloecke, entsteht stattdessen ein Wasserfall.
+    wat = (wlr > -900) & (wlr != SEA)
+    wdist, widx = ndi.distance_transform_edt(~wat, return_indices=True)
+    wnear = wlr[widx[0], widx[1]]
+    dike = np.ceil(wnear + 1 - 0.6 * wdist).astype(np.int32)
+    dk = wat.any() & ~wat & inl & (wdist <= 18) & (S < dike) & (S >= wnear - 10)
+    S = np.where(dk, dike, S)
+    # Bleibt das Ufergelaende mehr als 6 Bloecke unter dem Pegel (Klippe), faellt dort das Wasser als Wasserfall hinunter
+    for sh in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        nb = np.roll(wlr, sh, (0, 1)); nbS = np.roll(S, sh, (0, 1))
+        hit = (wlr <= -900) & (nb > -900) & (nb != SEA) & (S < nb - 10) & (nb - S <= 70) & inl
+        ft = np.where(hit, np.maximum(ft, nb), ft)
     S = np.clip(S, MIN_Y + 6, 318)
     gy, gx = np.gradient(S.astype(np.float64))
     slope = np.degrees(np.arctan(np.hypot(gx, gy)))
-    wlr = np.where(sea, SEA, np.where(wet, lvl, -999)).astype(np.int32)
     rf = ndi.map_coordinates(ROCKF, [pz, px], order=1, mode='nearest'); sf = ndi.map_coordinates(SNOWF, [pz, px], order=1, mode='nearest')
-    return dict(S=S, cls=cls, bio=bio, wl=wlr, lava=lava, slope=slope, bx=bx, bz=bz, fr=fr, fb=fb, lk=lk, rf=rf, sf=sf)
+    A = dict(S=S, cls=cls, bio=bio, wl=wlr, wlev=wlev, ft=ft, lava=lava, slope=slope, bx=bx, bz=bz, fr=fr, fb=fb, lk=lk, tb=tb, rf=rf, sf=sf, wnear=np.where(wat.any() & (wdist < 40), wnear, -999))
+    dk, _, _ = surface(A, (slice(None), slice(None)))
+    A['soil'] = (dk == GRASS_B) | (dk == PODZOL_B) | (dk == DIRT)
+    return A
 
 def anchors(X0, Z0, cell, expand, seed):
     ci0 = (X0 - expand) // cell; ci1 = (X0 + 16 + expand) // cell
@@ -397,17 +481,28 @@ def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
     ids[S[zu, xu] + 2 - MIN_Y, zu, xu] = up[zu, xu]
     # Baeume (kleine Raster 5x5), Anker auch ausserhalb des Chunks wegen der Kronen
     ox, oz = rx * 512 - MARG, rz * 512 - MARG
+    if A.get('show') is not None:        # Baumgarten: feste Baumliste statt Zufallsverteilung (Testwelt der Elementbibliothek)
+        for t_x, t_z, sp, vi in A['show']:
+            if X0 - 11 <= t_x < X0 + 16 + 11 and Z0 - 11 <= t_z < Z0 + 16 + 11:
+                s_ = int(A['S'][t_z - oz, t_x - ox])
+                stamp(ids, TEMPL[sp][vi], t_x, t_z, s_, X0, Z0)
+                if X0 <= t_x < X0 + 16 and Z0 <= t_z < Z0 + 16: ids[s_ - MIN_Y, t_z - Z0, t_x - X0] = DIRT
+        return
     tx, tz = anchors(X0, Z0, 5, 11, 41)
     ax, az = tx - ox, tz - oz
     s_a = A['S'][az, ax]; c_a = A['cls'][az, ax]
-    ok = GRASSDECK[c_a] & (A['wl'][az, ax] <= s_a) & (A['slope'][az, ax] < 35) & (s_a <= TLINE[c_a])
+    soil = A['soil']
+    ok = GRASSDECK[c_a] & soil[az, ax] & (A['wl'][az, ax] <= s_a) & (A['slope'][az, ax] < 35) & (s_a <= TLINE[c_a])
     gv = vnoise(tx, tz, 140, 27)
     pr = np.where(c_a == 27, 0.004 + 0.20 * (gv > 0.2), TP[c_a])
     pr = np.where(c_a == 24, 0.03 + 0.18 * (vnoise(tx, tz, 60, 28) > 0.45), pr)
     ok &= H01(tx, tz, 42) < pr
     if ok.any():
         for t_x, t_z, s_, c_ in zip(tx[ok], tz[ok], s_a[ok], c_a[ok]):
-            sp = SPECIES[int(np.searchsorted(SPW[c_], H01(t_x, t_z, 43), side='right').clip(0, 5))]
+            sp = SPECIES[int(np.searchsorted(SPW[c_], H01(t_x, t_z, 43), side='right').clip(0, len(SPECIES) - 1))]
+            wn_ = A['wnear'][t_z - oz, t_x - ox]
+            if wn_ > -900 and abs(s_ - wn_) <= 4 and sp in ('oak', 'beech', 'birch', 'ancient') and H01(t_x, t_z, 45) < 0.45: sp = 'willow'
+            elif H01(t_x, t_z, 46) < (0.06 if c_ == 18 else 0.025) and sp not in ('palm', 'cypress'): sp = 'dead'
             vs = TEMPL[sp]
             stamp(ids, vs[int(H01(t_x, t_z, 44) * len(vs))], t_x, t_z, s_, X0, Z0)
             if X0 <= t_x < X0 + 16 and Z0 <= t_z < Z0 + 16: ids[s_ - MIN_Y, t_z - Z0, t_x - X0] = DIRT
@@ -415,7 +510,7 @@ def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
     tx, tz = anchors(X0, Z0, 18, 11, 51)
     ax, az = tx - ox, tz - oz
     s_a = A['S'][az, ax]; c_a = A['cls'][az, ax]
-    ok = (MP[c_a] > 0) & GRASSDECK[c_a] & (A['wl'][az, ax] <= s_a) & (A['slope'][az, ax] < 30) & (H01(tx, tz, 52) < MP[c_a])
+    ok = (MP[c_a] > 0) & GRASSDECK[c_a] & soil[az, ax] & (A['wl'][az, ax] <= s_a) & (A['slope'][az, ax] < 30) & (H01(tx, tz, 52) < MP[c_a])
     for t_x, t_z, s_ in zip(tx[ok], tz[ok], s_a[ok]):
         vs = TEMPL['mallorn']
         stamp(ids, vs[int(H01(t_x, t_z, 53) * len(vs))], t_x, t_z, s_, X0, Z0)
@@ -435,22 +530,10 @@ def pal_entry(i):
         _PAL[i] = e
     return e
 
-def build_chunk(A, cx, cz, rx, rz, now):
-    """Chunk (cx,cz) = Index 0..31 in der Region. Gibt komprimierte NBT-Bytes zurueck."""
-    x0, z0 = cx * 16 + MARG, cz * 16 + MARG
-    sl = (slice(z0, z0 + 16), slice(x0, x0 + 16))
-    S = A['S'][sl]; cls = A['cls'][sl]; wl = A['wl'][sl]; lava = A['lava'][sl]; slope = A['slope'][sl]
+def surface(A, sl):
+    """Deck- und Fuellblock der Oberflaeche fuer den Ausschnitt sl; gemeinsam fuer Chunks und Baumplatzierung."""
+    S = A['S'][sl]; cls = A['cls'][sl]; wl = A['wl'][sl]; slope = A['slope'][sl]
     bx = A['bx'][sl]; bz = A['bz'][sl]
-    y = (np.arange(MIN_Y, MIN_Y + 384))[:, None, None]
-    S3 = S[None]
-    solid = y <= S3
-    dep = S3 - y
-    # Gestein: Tiefenschiefer unter dem Uebergang bei Y ~0 bis 8
-    dsl = (4 + 5 * vnoise(bx, bz, 24, 7)).astype(np.int32)
-    ids = np.where(solid, np.where(y < dsl[None], DEEP, STONE), AIR).astype(np.int16)
-    bed = (y == MIN_Y) | ((y < MIN_Y + 5) & (vnoise(bx[None], bz[None] + y * 7, 1.3, 9) > (y - MIN_Y) * 0.5 - 1.0))
-    ids = np.where(solid & bed, BEDROCK, ids)
-    # Oberflaeche: Gras, 3 bis 4 Bloecke Erde, dann Stein
     under = wl > S
     deck = np.where(under, UWDECK[cls], DECK[cls]).astype(np.int16)
     fill = FILL[cls].astype(np.int16)
@@ -458,10 +541,10 @@ def build_chunk(A, cx, cz, rx, rz, now):
     rf = A['rf'][sl]; sf = A['sf'][sl]
     nz = 0.6 * (0.5 + 0.5 * vnoise(bx, bz, 7, 17)) + 0.4 * H01(np.floor(bx), np.floor(bz), 61)
     # Ufer: Sand am Wasser
-    bank = ((A['fr'][sl] > 0.1) | (A['fb'][sl] > 0.15) | (A['lk'][sl] > 0.25)) & ~under & (cls != 0)
+    bank = ((A['fr'][sl] > A['tb'][sl] * 0.7) | (A['fb'][sl] > 0.15) | (A['lk'][sl] > 0.25)) & ~under & (cls != 0) & (np.abs(S - A['wnear'][sl]) <= 2)
     steep = (slope > np.where(gd, 52, 36)) & ~under
     pick = vnoise(bx, bz, 3.1, 11)
-    rock = np.where(pick > 0.35, TUFF, np.where(pick > -0.2, ANDES, STONE)).astype(np.int16)
+    rock = np.where(vnoise(bx, bz, 23, 11) > 0.45, ANDES, STONE).astype(np.int16)
     morrock = np.where(pick > 0.2, BASALT, BLACKST).astype(np.int16)
     steep_block = np.where(np.isin(cls, list(MORDOR)), morrock, rock)
     deck = np.where(steep, steep_block, deck)
@@ -481,8 +564,40 @@ def build_chunk(A, cx, cz, rx, rz, now):
     fill = np.where(bank & (deck == SAND_ID), SANDST, fill)
     # Felsflaechen abwechslungsreich: Andesit, Tuff, Kies in Flecken
     rk = (deck == STONE) & ~under
-    rm = np.where(vnoise(bx, bz, 13, 14) > 0.35, ANDES, np.where(vnoise(bx, bz, 9, 15) > 0.55, GRAVEL, np.where(vnoise(bx, bz, 17, 16) > 0.62, TUFF, STONE))).astype(np.int16)
+    rm = rock
     deck = np.where(rk, rm, deck)
+    return deck, fill, under
+
+def _block_entities(schilder):
+    """Schilder als Blockentities (Minecraft 1.21: front_text / back_text mit JSON-Zeilen)."""
+    if not schilder: return t_list_empty('block_entities')
+    bodies = []
+    for (wx, wy, wz, zl) in schilder:
+        zl = list(zl)[:4]; zl += [''] * (4 - len(zl))
+        msgs = [json.dumps(t, ensure_ascii=False) for t in zl]
+        front = t_str('color', 'black') + t_byte('has_glowing_text', 0) + t_list_str('messages', msgs)
+        back = t_str('color', 'black') + t_byte('has_glowing_text', 0) + t_list_str('messages', [json.dumps('')] * 4)
+        bodies.append(t_str('id', 'minecraft:sign') + t_int('x', wx) + t_int('y', wy) + t_int('z', wz) + t_byte('is_waxed', 1) +
+                      t_comp('front_text', front) + t_comp('back_text', back))
+    return t_list_comp('block_entities', bodies)
+
+def build_chunk(A, cx, cz, rx, rz, now):
+    """Chunk (cx,cz) = Index 0..31 in der Region. Gibt komprimierte NBT-Bytes zurueck."""
+    x0, z0 = cx * 16 + MARG, cz * 16 + MARG
+    sl = (slice(z0, z0 + 16), slice(x0, x0 + 16))
+    S = A['S'][sl]; cls = A['cls'][sl]; wl = A['wl'][sl]; lava = A['lava'][sl]; slope = A['slope'][sl]
+    bx = A['bx'][sl]; bz = A['bz'][sl]
+    y = (np.arange(MIN_Y, MIN_Y + 384))[:, None, None]
+    S3 = S[None]
+    solid = y <= S3
+    dep = S3 - y
+    # Gestein: Tiefenschiefer unter dem Uebergang bei Y ~0 bis 8
+    dsl = (4 + 5 * vnoise(bx, bz, 24, 7)).astype(np.int32)
+    ids = np.where(solid, np.where(y < dsl[None], DEEP, STONE), AIR).astype(np.int16)
+    bed = (y == MIN_Y) | ((y < MIN_Y + 5) & (vnoise(bx[None], bz[None] + y * 7, 1.3, 9) > (y - MIN_Y) * 0.5 - 1.0))
+    ids = np.where(solid & bed, BEDROCK, ids)
+    # Oberflaeche: Gras, 3 bis 4 Bloecke Erde, dann Stein
+    deck, fill, under = surface(A, sl)
     fd = 3 + (vnoise(bx, bz, 11, 12) > 0.1).astype(np.int32)
     mid = (dep >= 1) & (dep <= fd[None]) & solid & (y > MIN_Y + 8)
     ids = np.where(mid, fill[None], ids)
@@ -493,8 +608,31 @@ def build_chunk(A, cx, cz, rx, rz, now):
     ids = np.where(lv[None] & solid & (dep >= 2) & (dep <= 3), MAGMA, ids)
     # Wasser
     ids = np.where((~solid) & (y <= wl[None]), WATER, ids)
+    # Fliessendes Wasser: oberster Block je Fluss/Bachspalte, Wasserfaelle als fallende Saeulen
+    lv_c = A['wlev'][sl]
+    zi, xi = np.nonzero((lv_c > 0) & (wl > S))
+    if len(zi): ids[wl[zi, xi] - MIN_Y, zi, xi] = np.array(FLOW)[lv_c[zi, xi]]
+    ft = A['ft'][sl]
+    fm = ft > np.maximum(wl, S)
+    if fm.any():
+        fz, fx = np.nonzero(fm)
+        for z_, x_ in zip(fz, fx):
+            y0, y1 = max(wl[z_, x_], S[z_, x_]) + 1 - MIN_Y, ft[z_, x_] - MIN_Y
+            ids[y0:y1 + 1, z_, x_] = FLOW[8]
+            ids[y1, z_, x_] = FLOW[1]
     # Bewuchs
     vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, (deck == GRASS_B) | (deck == PODZOL_B))
+    # Elemente aus der Bibliothek (ueberschreiben alles, auch mit Luft) und Schilder
+    schilder = []
+    ec = A.get('elem_chunks')
+    if ec:
+        X0c = (rx * 32 + cx) * 16; Z0c = (rz * 32 + cz) * 16
+        bl, sch = ec.get((rx * 32 + cx, rz * 32 + cz), ((), ()))
+        for (wx, wy, wz, b) in bl:
+            if MIN_Y <= wy < MIN_Y + 384:
+                ids[wy - MIN_Y, wz - Z0c, wx - X0c] = bid(b)
+        schilder = list(sch)
+    _masks()
     # Hoehenkarten
     nonair = ids != AIR
     blocking = nonair & ~PLANTM[ids]
@@ -502,7 +640,7 @@ def build_chunk(A, cx, cz, rx, rz, now):
         return np.where(m.any(0), 384 - np.argmax(m[::-1], axis=0), 0)
     hmap = lambda a: pack(a.reshape(-1).astype(np.uint64), 9)
     heightmaps = (t_larr('MOTION_BLOCKING', hmap(topof(blocking))) + t_larr('WORLD_SURFACE', hmap(topof(nonair))) +
-                  t_larr('OCEAN_FLOOR', hmap(topof(blocking & (ids != WATER)))) +
+                  t_larr('OCEAN_FLOOR', hmap(topof(blocking & ~FLUIDM[ids]))) +
                   t_larr('MOTION_BLOCKING_NO_LEAVES', hmap(topof(blocking & ~LEAFM[ids]))))
     bio = A['bio'][sl][2::4, 2::4]                              # 4 x 4
     sections = []
@@ -521,7 +659,7 @@ def build_chunk(A, cx, cz, rx, rz, now):
         sections.append(t_byte('Y', sy - 4) + t_comp('block_states', bs) + t_comp('biomes', bp))
     body = (t_int('DataVersion', DATA_VERSION) + t_int('xPos', rx * 32 + cx) + t_int('zPos', rz * 32 + cz) + t_int('yPos', -4) +
             t_str('Status', 'minecraft:full') + t_long('LastUpdate', 0) + t_long('InhabitedTime', 0) + t_byte('isLightOn', 0) +
-            t_list_comp('sections', sections) + t_comp('Heightmaps', heightmaps) + t_list_empty('block_entities') +
+            t_list_comp('sections', sections) + t_comp('Heightmaps', heightmaps) + _block_entities(schilder) +
             t_comp('structures', t_comp('References', b'') + t_comp('starts', b'')) +
             t_list_empty('fluid_ticks') + t_list_empty('block_ticks'))
     nbt = b'\x0a' + _s('') + body + b'\x00'

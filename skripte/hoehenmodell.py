@@ -463,6 +463,7 @@ sea_mask = ~land
 np.save(os.path.join(OUT, 'hoehe_v5.npy'), h)
 np.savez_compressed(os.path.join(OUT, 'masken_v5.npz'), land=land, see=lake_water, fluss=river, bach=bach, sumpf=sumpf, lava=lava)
 np.savez_compressed(os.path.join(OUT, 'wasser_v5.npz'), wasserspiegel=wl)
+np.savez_compressed(os.path.join(OUT, 'abfluss_v5.npz'), abfluss=A.astype(np.float32))       # Einzugsgebiet je Pixel, fuer die Flussbreite am Quellkopf
 v16 = np.clip((h + 64) * 100, 0, 65535).astype(np.uint16)
 Image.fromarray(v16).save(os.path.join(OUT, 'hoehe_v5.png'))
 v16c = v16[::2, ::2]                      # Web-Vorschau: halbe Aufloesung

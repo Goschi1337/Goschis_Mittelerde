@@ -7,6 +7,8 @@ Baut die Mittelerde-Welt Schritt fuer Schritt. Aufruf aus dem Ordner skripte/:
     python bauen.py region RX0 RZ0 RX1 RZ1 ORDNER   Regionen r.RX.RZ.mca nach ORDNER/region schreiben
     python bauen.py welt ORDNER SX SY SZ GX GZ GROESSE [NAME]   level.dat in ORDNER schreiben
     python bauen.py test ORDNER                 Testwelt (Regionen 71..72 x 42..43) mit level.dat
+    python bauen.py baumgarten ORDNER           flache Testwelt mit allen Baumarten und Varianten
+    python elemente.py VORSCHAUORDNER [ART ...] Kontaktbogen der Baumvarianten als PNG
 
 Die Skripte lesen und schreiben immer neben sich (out/, biom/). Auf Windows wird hydro.exe verwendet.
 """
@@ -43,6 +45,9 @@ def main(a):
     elif a[0] == 'test' and len(a) == 2:
         run(py, 'erzeuge.py', 71, 42, 72, 43, os.path.join(a[1], 'region'))
         run(py, 'welt_anlegen.py', a[1], 37000, 168, 22200, 37376, 22528, 3000, 'Mittelerde-Test')
+    elif a[0] == 'baumgarten' and len(a) == 2:
+        run(py, 'baumgarten.py', a[1])
+        run(py, 'welt_anlegen.py', a[1], 30, 72, 30, 256, 256, 600, 'Baumgarten')
     else:
         print(__doc__); return 1
     return 0
