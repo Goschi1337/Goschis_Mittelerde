@@ -760,7 +760,7 @@ def windmuehle(v, i):
                 if 3.1 < d <= 4.2:
                     if z < 3: m = wahl(v, ['stone_bricks', 'stone_bricks', 'mossy_stone_bricks', 'cobblestone'])
                     elif z < 5: m = 'stone_bricks'
-                    else: m = 'white_terracotta' if z % 4 else 'calcite'
+                    else: m = 'calcite'
                     v.set(x, y, z, m)
     # Boeden: z=-1 (Erdgeschoss), z=4 und z=8 mit Leiterloch bei (2,-1)
     for z in (-1, 4, 8):
@@ -816,19 +816,20 @@ def windmuehle(v, i):
     for z in range(H + 1, top + 1):
         if v.get(0, 0, z) in (None, 'air'): v.set(0, 0, z, 'spruce_planks')
     v.set(0, 0, top + 1, 'spruce_fence'); v.set(0, 0, top + 2, 'lightning_rod[facing=up]')
-    # Welle nach Sueden durch die Wand, Nabe und Fluegel (nur achsparallel, alles lueckenlos verbunden)
-    cz = H - 3; hy = 8
-    for y in range(3, hy): v.set(0, y, cz, 'dark_oak_log[axis=y]')
-    v.set(0, hy, cz, 'dark_oak_planks'); v.set(0, hy + 1, cz, 'spruce_fence')
+    # Welle nach Norden (Tuer liegt im Sueden, der Weg bleibt frei), Nabe und Gitterfluegel, alles achsparallel und lueckenlos verbunden
+    cz = H - 2; hy = -9
+    for y in range(-4, hy - 1, -1): v.set(0, y, cz, 'dark_oak_log[axis=y]')
+    v.set(0, hy, cz, 'dark_oak_log[axis=y]'); v.set(0, hy - 1, cz, 'stripped_dark_oak_log[axis=y]')
     for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         sx, sz = -d[1], d[0]          # Segelseite: um 90 Grad gedreht
         for r in range(1, 9):
-            v.set(d[0] * r, hy, cz + d[1] * r, 'spruce_fence' if r > 1 else 'dark_oak_planks')
-        for r in range(3, 9):
-            for q in (1, 2):
-                v.set(d[0] * r + sx * q, hy, cz + d[1] * r + sz * q, 'white_wool' if (r + q) % 3 else 'light_gray_wool')
-        for r in (4, 6, 8):      # Querholz am Segelrand
-            v.set(d[0] * r + sx * 3, hy, cz + d[1] * r + sz * 3, 'spruce_fence')
+            v.set(d[0] * r, hy, cz + d[1] * r, 'spruce_fence')
+        for r in range(2, 9):
+            for q in (1, 2, 3):
+                x, z = d[0] * r + sx * q, cz + d[1] * r + sz * q
+                if r % 2 == 1 and q < 3: v.set(x, hy, z, 'white_wool' if r % 4 == 3 else 'light_gray_wool')   # Segeltuch in Streifen
+                elif r % 2 == 0 or q == 3: v.set(x, hy, z, 'spruce_fence')                                   # Sprossen und Aussenholm
+    # Umfeld und Boden: alle Fluegel bleiben mindestens 1 Block ueber dem Boden
     # Umfeld
     for a in range(0, 360, 9):
         x = round(_m.cos(_m.radians(a)) * 6.3); y = round(_m.sin(_m.radians(a)) * 6.3)
@@ -1055,6 +1056,7 @@ def talan(v, i):
             for y in (-1, 0, 1): v.set(x, y, z, 'birch_log[axis=y]')
     for a in range(0, 360, 45):
         ca, sa = _m.cos(_m.radians(a)), _m.sin(_m.radians(a))
+        if a == 90: continue    # Suedseite bleibt fuer die Leiter frei
         for r in range(2, 5):
             z = 0 if r < 4 else -1
             v.set(round(ca * r), round(sa * r), z, 'birch_log[axis=%s]' % ('x' if abs(ca) > abs(sa) else 'y'))
@@ -1115,13 +1117,12 @@ def talan(v, i):
     for x in range(-8, 9):
         for y in range(-8, 9):
             d = _m.hypot(x, y)
-            if 5.4 < d <= 6.5 and max(abs(x), abs(y)) > 4 and not (abs(x - 2) <= 1 and y >= 5):
+            if 5.4 < d <= 6.5 and max(abs(x), abs(y)) > 4:
                 v.set(x, y, H + 1, 'birch_fence')
                 if (x + y) % 5 == 0: v.set(x, y, H + 2, 'lantern[hanging=false]')
-    # Leiter an Stuetzpfosten
-    v.set(2, 6, H, 'air')
-    for z in range(0, H + 2): v.set(2, 6, z, 'ladder[facing=north]')
-    for z in range(-1, H + 3): v.set(2, 7, z, 'birch_log[axis=y]')
+    # Leiter direkt am Stamm (Suedseite), durch ein Bodenloch im Haus
+    v.set(0, 2, H, 'air')
+    for z in range(0, H + 2): v.set(0, 2, z, 'ladder[facing=south]')
     # zweiter Baum mit kleiner Plattform und Seilbruecke
     bx = 15; bz = H - 1
     for z in range(-2, bz + 9):

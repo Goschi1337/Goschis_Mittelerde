@@ -161,7 +161,7 @@ def meeresboden(v, i):
         for y in (-2, 2):
             for z in range(-6, -3): v.set(x, y, z, 'dark_oak_log[axis=y]')
     for z in range(-7, -2): v.set(0, 0, z, 'dark_oak_log[axis=y]')
-    for z in range(-2, 1): v.set(0, 0, z, 'water')
+    for z in range(-2, 0): v.set(0, 0, z, 'water')
     v.set(2, 0, -6, 'chest[facing=south]')
     v.set(-2, 1, -6, 'sea_pickle[pickles=3]')
 
@@ -219,10 +219,19 @@ def duene(v, i):
             if h > 0:
                 for z in range(-1, int(h)): v.set(x, y, z, 'sand')
             else: v.set(x, y, -1, wahl(v, ['sand', 'gravel']))
+    def frei(x, y):   # erste freie Hoehe ueber dem Sand
+        h = 3 - math.hypot(x / 4, y / 3.2)
+        return max(int(h), 0) if h > 0 else 0
     for _ in range(rnd(v, 2, 4)):
         x, y = rnd(v, -8, 8), rnd(v, -5, 5); L = rnd(v, 3, 6); ax = wahl(v, 'xz'); w = wahl(v, ['oak', 'spruce', 'birch'])
-        for k in range(L): v.set(x + (k if ax == 'x' else 0), y + (k if ax == 'z' else 0), 3, 'stripped_%s_log[axis=%s]' % (w, ax))
-    for _ in range(10): v.put(rnd(v, -8, 8), rnd(v, -5, 5), 3, 'dead_bush')
+        zellen = [(x + (k if ax == 'x' else 0), y + (k if ax == 'z' else 0)) for k in range(L)]
+        zl = max(frei(cx, cy) for cx, cy in zellen)           # Stamm liegt auf dem hoechsten Punkt auf
+        for cx, cy in zellen:
+            for z in range(-1, zl): v.set(cx, cy, z, 'sand')   # Sand darunter, damit nichts schwebt
+            v.set(cx, cy, zl, 'stripped_%s_log[axis=%s]' % (w, ax))
+    for _ in range(10):
+        x, y = rnd(v, -8, 8), rnd(v, -5, 5)
+        v.put(x, y, frei(x, y), 'dead_bush')
 
 
 # ---------------------------------------------------------------- Bruecken und Stege

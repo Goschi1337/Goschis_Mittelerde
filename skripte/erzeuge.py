@@ -32,11 +32,12 @@ SEA = 63
 def remap(y):
     d = np.maximum(y - SEA, 0.0)
     return np.where(y > SEA, SEA + np.interp(d, RM_D, RM_V), y)
-HGT = remap(np.load(os.path.join(OUT, 'hoehe_v5.npy')).astype(np.float64))
-CLS = np.load(os.path.join(BIO, 'biom_v5.npy'))
-M = np.load(os.path.join(OUT, 'masken_v5.npz'))
+VER = os.environ.get('MITTELERDE_VER', 'v6')
+HGT = remap(np.load(os.path.join(OUT, 'hoehe_%s.npy' % VER)).astype(np.float64))
+CLS = np.load(os.path.join(BIO, 'biom_%s.npy' % VER))
+M = np.load(os.path.join(OUT, 'masken_%s.npz' % VER))
 LAVA = M['lava']
-WL = remap(np.load(os.path.join(OUT, 'wasser_v5.npz'))['wasserspiegel'].astype(np.float64))
+WL = remap(np.load(os.path.join(OUT, 'wasser_%s.npz' % VER))['wasserspiegel'].astype(np.float64))
 K = {int(k): v for k, v in json.load(open(os.path.join(BIO, 'biom_klassen.json'), encoding='utf-8')).items()}
 H_PX, W_PX = HGT.shape
 HSPL = ndi.spline_filter(HGT, order=3)
@@ -64,7 +65,7 @@ WLRS = np.where(_den > 0.02, _num / np.maximum(_den, 1e-6), WLALL).astype(np.flo
 _gy, _gx = np.gradient(WLRS)
 RGM = ndi.gaussian_filter((np.hypot(_gx, _gy) / BPP).astype(np.float32), 1.0)    # Flussgefaelle je Block
 # Flussbreite waechst vom Quellkopf aus mit dem Einzugsgebiet: am Kopf schmal, ab dem 4-fachen der Schwelle voll breit
-_ap = os.path.join(OUT, 'abfluss_v5.npz')
+_ap = os.path.join(OUT, 'abfluss_%s.npz' % VER)
 if os.path.exists(_ap):
     _sw = np.clip(np.sqrt(np.load(_ap)['abfluss'] / 30000.0) - 1.0, 0, 1)
 else:
@@ -115,7 +116,7 @@ for i, v in K.items():
 
 def _smooth_bio():
     """Biomkarte global glaetten (Mehrheit im 5x5-Fenster), damit keine bunten Fleckchen entstehen."""
-    p = os.path.join(BIO, 'bio_glatt_v6.npy')
+    p = os.path.join(BIO, 'bio_glatt_%s_%d.npy' % (VER, len(BIOMES)))
     if os.path.exists(p):
         return np.load(p)
     B = BIOME_OF_CLASS[CLS]
@@ -143,6 +144,7 @@ def vnoise(bx, bz, scale, seed):
 # ------------------------------------------------------------------ NBT
 def _s(t): 
     b = t.encode('utf-8'); return struct.pack('>H', len(b)) + b
+def t_short(n, v): return b'\x02' + _s(n) + struct.pack('>h', v)
 def t_byte(n, v): return b'\x01' + _s(n) + struct.pack('>b', v)
 def t_int(n, v): return b'\x03' + _s(n) + struct.pack('>i', v)
 def t_long(n, v): return b'\x04' + _s(n) + struct.pack('>q', v)
@@ -254,11 +256,11 @@ def t_mallorn(rnd):
 import math
 _r = random.Random(4711)
 import elemente
-SPECIES = ['oak', 'beech', 'birch', 'willow', 'spruce', 'pine', 'ancient', 'cypress', 'olive', 'stonepine', 'palm', 'dead']
+SPECIES = ['oak', 'beech', 'birch', 'willow', 'spruce', 'pine', 'ancient', 'cypress', 'olive', 'stonepine', 'palm', 'dead', 'jungle', 'baobab', 'acacia', 'bamboo', 'banyan']
 TEMPL = {art: [_tpl(v) for v in elemente.baum_varianten(art)] for art in SPECIES}
 TEMPL['mallorn'] = [_tpl(t_mallorn(_r)) for _ in range(6)]
 # Baeume: Klasse -> (Dichte je 5x5-Zelle, Gewichte je Art in der Reihenfolge von SPECIES, Baumgrenze Y)
-#          oak  beech birch willow spruce pine ancient cypress olive stonepine palm dead
+#          oak  beech birch willow spruce pine ancient cypress olive stonepine palm dead jungle baobab acacia bamboo banyan
 def _w(**k): return tuple(k.get(a, 0) for a in SPECIES)
 TREES = {10: (.22, _w(spruce=.85, pine=.15), 215), 13: (.03, _w(oak=.35, beech=.15, birch=.1, spruce=.3, pine=.1), 230),
          17: (.08, _w(oak=.2, beech=.2, pine=.1, olive=.1, stonepine=.1, birch=.3), 120),
@@ -268,8 +270,9 @@ TREES = {10: (.22, _w(spruce=.85, pine=.15), 215), 13: (.03, _w(oak=.35, beech=.
          23: (.35, _w(oak=.35, beech=.2, birch=.3, spruce=.1, pine=.05), 215), 24: (.03, _w(oak=.6, birch=.2, beech=.2), 200),
          25: (.004, _w(oak=.7, beech=.3), 200), 26: (.04, _w(cypress=.7, olive=.2, oak=.1), 200),
          27: (.004, _w(oak=.5, beech=.2, birch=.3), 215), 28: (.004, _w(olive=.5, pine=.3, palm=.2), 200),
-         30: (.02, _w(olive=.4, palm=.4, stonepine=.2), 200), 32: (.015, _w(birch=.5, beech=.3, oak=.2), 215),
-         33: (.08, _w(oak=.4, olive=.2, cypress=.4), 200)}
+         30: (.03, _w(acacia=.55, baobab=.06, olive=.15, palm=.15, stonepine=.09), 200), 32: (.015, _w(birch=.5, beech=.3, oak=.2), 215),
+         33: (.08, _w(oak=.4, olive=.2, cypress=.4), 200),
+         35: (.55, _w(jungle=.4, banyan=.12, bamboo=.2, palm=.12, willow=.08, dead=.03, ancient=.05), 215)}
 TP = np.zeros(256); TLINE = np.zeros(256); SPW = np.zeros((256, len(SPECIES)))
 for c, (p, w, tl) in TREES.items():
     TP[c] = p; TLINE[c] = tl; SPW[c] = np.cumsum(np.array(w, float) / max(sum(w), 1e-9))
@@ -291,6 +294,7 @@ _g(13, .22, .02, .01, .08, .006)
 _g(10, .05, 0, 0, .12, 0)
 _g([16, 28, 30], .25, .04, .004, 0, .004, .008)
 _g(17, .15, .12, .008, 0, 0, .004)
+_g(35, .10, .10, .02, .22, .14, .004, .02)
 _g(29, 0, 0, 0, 0, 0, .015, 0, .003)
 _g([31, 14], 0, 0, 0, 0, 0, .008)
 GP = np.zeros((256, 8))
@@ -311,6 +315,30 @@ _PFLANZEN = ('short_grass', 'tall_grass', 'fern', 'large_fern', 'dead_bush', 'se
              'wheat', 'carrots', 'potatoes', 'torch', 'cobweb', 'lantern', 'flower_pot', 'candle')
 _NB = 0
 FLUIDM = PLANTM = LEAFM = None
+_GP = ('short_grass', 'tall_grass', 'fern', 'large_fern', 'dandelion', 'poppy', 'cornflower', 'oxeye_daisy', 'azure_bluet', 'red_tulip',
+       'allium', 'lily_of_the_valley', 'sweet_berry_bush', 'dead_bush', 'red_mushroom', 'brown_mushroom', 'wheat', 'carrots', 'potatoes', 'seagrass')
+_SOIL = ('grass_block', 'dirt', 'podzol', 'coarse_dirt', 'rooted_dirt', 'moss_block', 'mycelium', 'farmland', 'sand', 'red_sand', 'mud', 'clay', 'snow_block')
+_GPM = {}
+def _bodenpflanzen_pruefen(ids):
+    """Gras, Blumen und Farne duerfen nur auf Erde, Gras, Moos oder Sand stehen (oder auf der unteren Haelfte derselben Pflanze).
+    Auf Stein, Pflaster, Planken, Kies, Pfaden und in der Luft werden sie entfernt; das trifft Zufallsbewuchs, der unter von Hand gesetzten Bloecken stehengeblieben ist."""
+    key = len(NAMES)
+    if _GPM.get('k') != key:
+        gp = np.zeros(key + 1, bool); ok = np.zeros(key + 1, bool)
+        for i, nm in enumerate(NAMES):
+            base = nm.split('[')[0].replace('minecraft:', '')
+            if base in _GP: gp[i] = True; ok[i] = True
+            if base in _SOIL: ok[i] = True
+        for i in FLOW: ok[i] = True
+        _GPM.update(k=key, gp=gp, ok=ok)
+    gp = _GPM['gp']; ok = _GPM['ok']
+    for _ in range(2):
+        below = np.concatenate([np.full((1,) + ids.shape[1:], AIR, ids.dtype), ids[:-1]], 0)
+        bad = gp[ids] & ~ok[below]
+        if not bad.any(): break
+        ids[bad] = AIR
+
+
 def _masks():
     """Block-Masken fuer alle bisher registrierten Bloecke neu anlegen (Elemente fuehren neue Bloecke ein)."""
     global _NB, FLUIDM, PLANTM, LEAFM
@@ -425,7 +453,7 @@ def region_arrays(rx, rz):
     gy, gx = np.gradient(S.astype(np.float64))
     slope = np.degrees(np.arctan(np.hypot(gx, gy)))
     rf = ndi.map_coordinates(ROCKF, [pz, px], order=1, mode='nearest'); sf = ndi.map_coordinates(SNOWF, [pz, px], order=1, mode='nearest')
-    A = dict(S=S, cls=cls, bio=bio, wl=wlr, wlev=wlev, ft=ft, lava=lava, slope=slope, bx=bx, bz=bz, fr=fr, fb=fb, lk=lk, tb=tb, rf=rf, sf=sf, wnear=np.where(wat.any() & (wdist < 40), wnear, -999))
+    A = dict(S=S, cls=cls, bio=bio, wl=wlr, wlev=wlev, ft=ft, lava=lava, slope=slope, bx=bx, bz=bz, fr=fr, fb=fb, lk=lk, tb=tb, rf=rf, sf=sf, wnear=np.where(wat.any() & (wdist < 40), wnear, -999), wdist=np.where(wat.any(), wdist, 999.0).astype(np.float32))
     dk, _, _ = surface(A, (slice(None), slice(None)))
     A['soil'] = (dk == GRASS_B) | (dk == PODZOL_B) | (dk == DIRT)
     return A
@@ -497,6 +525,8 @@ def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
     pr = np.where(c_a == 27, 0.004 + 0.20 * (gv > 0.2), TP[c_a])
     pr = np.where(c_a == 24, 0.03 + 0.18 * (vnoise(tx, tz, 60, 28) > 0.45), pr)
     ok &= H01(tx, tz, 42) < pr
+    ok &= A['wdist'][az, ax] >= 4          # Abstand zum Wasser: keine Staemme oder Wurzeln im Fluss oder am Ufer
+    if A.get('clear') is not None: ok &= ~A['clear'][az, ax]      # Ort-Paket: keine Zufallsbaeume auf Ortsflaechen (ganze Baeume, keine abgeschnittenen)
     if ok.any():
         for t_x, t_z, s_, c_ in zip(tx[ok], tz[ok], s_a[ok], c_a[ok]):
             sp = SPECIES[int(np.searchsorted(SPW[c_], H01(t_x, t_z, 43), side='right').clip(0, len(SPECIES) - 1))]
@@ -511,6 +541,8 @@ def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
     ax, az = tx - ox, tz - oz
     s_a = A['S'][az, ax]; c_a = A['cls'][az, ax]
     ok = (MP[c_a] > 0) & GRASSDECK[c_a] & soil[az, ax] & (A['wl'][az, ax] <= s_a) & (A['slope'][az, ax] < 30) & (H01(tx, tz, 52) < MP[c_a])
+    ok &= A['wdist'][az, ax] >= 4          # Abstand zum Wasser: keine Staemme oder Wurzeln im Fluss oder am Ufer
+    if A.get('clear') is not None: ok &= ~A['clear'][az, ax]
     for t_x, t_z, s_ in zip(tx[ok], tz[ok], s_a[ok]):
         vs = TEMPL['mallorn']
         stamp(ids, vs[int(H01(t_x, t_z, 53) * len(vs))], t_x, t_z, s_, X0, Z0)
@@ -568,10 +600,42 @@ def surface(A, sl):
     deck = np.where(rk, rm, deck)
     return deck, fill, under
 
-def _block_entities(schilder):
-    """Schilder als Blockentities (Minecraft 1.21: front_text / back_text mit JSON-Zeilen)."""
-    if not schilder: return t_list_empty('block_entities')
+def _iarr(n, v): return b'\x0b' + _s(n) + struct.pack('>i', len(v)) + b''.join(struct.pack('>i', k) for k in v)
+
+def _be_typ(b):
+    """Blockname (mit oder ohne Zustand) -> Blockentity-Id oder None."""
+    n = b.split('[')[0]
+    if n in ('campfire', 'soul_campfire'): return 'campfire'
+    if n in ('chest', 'trapped_chest'): return n
+    if n in ('barrel', 'furnace', 'smoker', 'blast_furnace', 'lectern', 'brewing_stand', 'bell', 'jukebox', 'hopper', 'dispenser', 'dropper', 'ender_chest', 'enchanting_table'): return n
+    if n.endswith('_bed'): return 'bed'
+    if n.endswith('_banner'): return 'banner'
+    if n in ('beehive', 'bee_nest'): return 'beehive'
+    return None
+
+
+def _block_entities(schilder, camps=()):
+    """Schilder und weitere Blockentities. camps: (x, y, z, blockname). Ohne Eintrag werden Truhen, Betten, Banner,
+    Glocken und Lagerfeuer erst beim ersten Ansehen/Anklicken sichtbar bzw. aktiv."""
+    if not schilder and not camps: return t_list_empty('block_entities')
     bodies = []
+    for (wx, wy, wz, bn) in camps:
+        k = _be_typ(bn)
+        pos = t_int('x', wx) + t_int('y', wy) + t_int('z', wz)
+        if k == 'campfire':
+            bodies.append(t_str('id', 'minecraft:campfire') + pos + t_list_empty('Items') +
+                          _iarr('CookingTimes', [0, 0, 0, 0]) + _iarr('CookingTotalTimes', [0, 0, 0, 0]))
+        elif k in ('chest', 'trapped_chest', 'barrel', 'hopper', 'dispenser', 'dropper'):
+            bodies.append(t_str('id', 'minecraft:' + k) + pos + t_list_empty('Items'))
+        elif k in ('furnace', 'smoker', 'blast_furnace'):
+            bodies.append(t_str('id', 'minecraft:' + k) + pos + t_list_empty('Items') + t_short('lit_time_remaining', 0) +
+                          t_short('cooking_time_spent', 0) + t_short('cooking_total_time', 0) + t_short('lit_total_time', 0))
+        elif k == 'brewing_stand':
+            bodies.append(t_str('id', 'minecraft:brewing_stand') + pos + t_list_empty('Items') + t_short('BrewTime', 0) + t_byte('Fuel', 0))
+        elif k in ('lectern', 'bell', 'jukebox', 'ender_chest', 'enchanting_table', 'bed', 'banner'):
+            bodies.append(t_str('id', 'minecraft:' + k) + pos)
+        elif k == 'beehive':
+            bodies.append(t_str('id', 'minecraft:beehive') + pos + t_list_empty('bees'))
     for (wx, wy, wz, zl) in schilder:
         zl = list(zl)[:4]; zl += [''] * (4 - len(zl))
         msgs = [json.dumps(t, ensure_ascii=False) for t in zl]
@@ -623,7 +687,7 @@ def build_chunk(A, cx, cz, rx, rz, now):
     # Bewuchs
     vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, (deck == GRASS_B) | (deck == PODZOL_B))
     # Elemente aus der Bibliothek (ueberschreiben alles, auch mit Luft) und Schilder
-    schilder = []
+    schilder = []; camps = []
     ec = A.get('elem_chunks')
     if ec:
         X0c = (rx * 32 + cx) * 16; Z0c = (rz * 32 + cz) * 16
@@ -631,8 +695,10 @@ def build_chunk(A, cx, cz, rx, rz, now):
         for (wx, wy, wz, b) in bl:
             if MIN_Y <= wy < MIN_Y + 384:
                 ids[wy - MIN_Y, wz - Z0c, wx - X0c] = bid(b)
+                if _be_typ(b): camps.append((wx, wy, wz, b))
         schilder = list(sch)
     _masks()
+    _bodenpflanzen_pruefen(ids)
     # Hoehenkarten
     nonair = ids != AIR
     blocking = nonair & ~PLANTM[ids]
@@ -659,7 +725,7 @@ def build_chunk(A, cx, cz, rx, rz, now):
         sections.append(t_byte('Y', sy - 4) + t_comp('block_states', bs) + t_comp('biomes', bp))
     body = (t_int('DataVersion', DATA_VERSION) + t_int('xPos', rx * 32 + cx) + t_int('zPos', rz * 32 + cz) + t_int('yPos', -4) +
             t_str('Status', 'minecraft:full') + t_long('LastUpdate', 0) + t_long('InhabitedTime', 0) + t_byte('isLightOn', 0) +
-            t_list_comp('sections', sections) + t_comp('Heightmaps', heightmaps) + _block_entities(schilder) +
+            t_list_comp('sections', sections) + t_comp('Heightmaps', heightmaps) + _block_entities(schilder, camps) +
             t_comp('structures', t_comp('References', b'') + t_comp('starts', b'')) +
             t_list_empty('fluid_ticks') + t_list_empty('block_ticks'))
     nbt = b'\x0a' + _s('') + body + b'\x00'

@@ -5,8 +5,7 @@
   "farbe": "#0e2a4d",
   "deck": "gravel",
   "fuell": "stone",
-  "bewuchs": "Seegras selten, Kelp fehlt",
-  "anteil": 24.56
+  "bewuchs": "Seegras selten, Kelp fehlt"
  },
  "1": {
   "name": "Meer",
@@ -14,8 +13,7 @@
   "farbe": "#2b6a9c",
   "deck": "sand",
   "fuell": "sandstone",
-  "bewuchs": "Seegras, Kelp in Buchten",
-  "anteil": 9.66
+  "bewuchs": "Seegras, Kelp in Buchten"
  },
  "2": {
   "name": "Eismeer",
@@ -23,8 +21,7 @@
   "farbe": "#9fc3d6",
   "deck": "packed_ice",
   "fuell": "stone",
-  "bewuchs": "Eisschollen, Eisberge",
-  "anteil": 2.44
+  "bewuchs": "Eisschollen, Eisberge"
  },
  "3": {
   "name": "Küstengewässer kalt",
@@ -32,8 +29,7 @@
   "farbe": "#3f7fa8",
   "deck": "gravel",
   "fuell": "stone",
-  "bewuchs": "Seegras, Kelp",
-  "anteil": 0.77
+  "bewuchs": "Seegras, Kelp"
  },
  "4": {
   "name": "Strand",
@@ -41,8 +37,7 @@
   "farbe": "#e8dca8",
   "deck": "sand",
   "fuell": "sandstone",
-  "bewuchs": "keiner",
-  "anteil": 0.6
+  "bewuchs": "keiner"
  },
  "5": {
   "name": "Schneestrand",
@@ -50,8 +45,7 @@
   "farbe": "#f0f6f8",
   "deck": "snow_block",
   "fuell": "sand",
-  "bewuchs": "keiner",
-  "anteil": 0.05
+  "bewuchs": "keiner"
  },
  "6": {
   "name": "Felsküste",
@@ -59,8 +53,7 @@
   "farbe": "#8a8f94",
   "deck": "stone",
   "fuell": "stone",
-  "bewuchs": "keiner",
-  "anteil": 0.04
+  "bewuchs": "keiner"
  },
  "7": {
   "name": "Fluss",
@@ -68,8 +61,7 @@
   "farbe": "#4f8fb5",
   "deck": "sand",
   "fuell": "clay",
-  "bewuchs": "Schilf, Seerosen",
-  "anteil": 2.98
+  "bewuchs": "Schilf, Seerosen"
  },
  "8": {
   "name": "Eisfluss",
@@ -77,8 +69,7 @@
   "farbe": "#b7d4e0",
   "deck": "ice",
   "fuell": "gravel",
-  "bewuchs": "keiner",
-  "anteil": 0.18
+  "bewuchs": "keiner"
  },
  "9": {
   "name": "Forodwaith (Eiswüste)",
@@ -86,8 +77,7 @@
   "farbe": "#eaf1f4",
   "deck": "snow_block",
   "fuell": "dirt",
-  "bewuchs": "kein Baum, Eiszapfen vereinzelt",
-  "anteil": 5.82
+  "bewuchs": "kein Baum, Eiszapfen vereinzelt"
  },
  "10": {
   "name": "Nordland (Angmar, Forochel)",
@@ -95,8 +85,7 @@
   "farbe": "#c9d8d6",
   "deck": "podzol",
   "fuell": "dirt",
-  "bewuchs": "Fichten, Schneedecke",
-  "anteil": 4.8
+  "bewuchs": "Fichten, Schneedecke"
  },
  "11": {
   "name": "Schneegipfel",
@@ -104,8 +93,7 @@
   "farbe": "#f4f4f6",
   "deck": "snow_block",
   "fuell": "stone",
-  "bewuchs": "keiner",
-  "anteil": 1.06
+  "bewuchs": "keiner"
  },
  "12": {
   "name": "Felsgipfel",
@@ -113,8 +101,7 @@
   "farbe": "#9a928a",
   "deck": "stone",
   "fuell": "stone",
-  "bewuchs": "keiner, Geröllhalden",
-  "anteil": 0.74
+  "bewuchs": "keiner, Geröllhalden"
  },
  "13": {
   "name": "Hochland und Hügel",
@@ -122,8 +109,7 @@
   "farbe": "#a8a78a",
   "deck": "grass_block",
   "fuell": "stone",
-  "bewuchs": "wenig Bäume, Farn, Heidekraut",
-  "anteil": 3.65
+  "bewuchs": "wenig Bäume, Farn, Heidekraut"
  },
  "14": {
   "name": "Mordor, Aschegebirge",
@@ -131,8 +117,7 @@
   "farbe": "#4a3e38",
   "deck": "blackstone",
   "fuell": "basalt",
-  "bewuchs": "tote Sträucher, kein Gras",
-  "anteil": 2.81
+  "bewuchs": "tote Sträucher, kein Gras"
  },
  "15": {
   "name": "Gorgoroth, Aschewüste",
@@ -140,8 +125,7 @@
   "farbe": "#2f2724",
   "deck": "gray_concrete_powder",
   "fuell": "blackstone",
-  "bewuchs": "keiner, Magmablöcke am Vulkan",
-  "anteil": 1.51
+  "bewuchs": "keiner, Magmablöcke am Vulkan"
  },
  "16": {
   "name": "Dagorlad, Ödland",
@@ -149,8 +133,7 @@
   "farbe": "#a89b78",
   "deck": "coarse_dirt",
   "fuell": "dirt",
-  "bewuchs": "tote Sträucher, trockenes Gras",
-  "anteil": 0.22
+  "bewuchs": "tote Sträucher, trockenes Gras"
  },
  "17": {
   "name": "Sumpf, Moor",
@@ -158,8 +141,7 @@
   "farbe": "#6f8559",
   "deck": "mud",
   "fuell": "clay",
-  "bewuchs": "Schilf, Seerosen, tote Bäume",
-  "anteil": 0.14
+  "bewuchs": "Schilf, Seerosen, tote Bäume"
  },
  "18": {
   "name": "Düsterwald",
@@ -167,8 +149,7 @@
   "farbe": "#2f5a3a",
   "deck": "podzol",
   "fuell": "dirt",
-  "bewuchs": "dunkle Eichen, Pilze, Spinnweben",
-  "anteil": 2.45
+  "bewuchs": "dunkle Eichen, Pilze, Spinnweben"
  },
  "19": {
   "name": "Fangorn",
@@ -176,8 +157,7 @@
   "farbe": "#3b6e3f",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "uralte Eichen und Buchen, Farn, dicht",
-  "anteil": 0.27
+  "bewuchs": "uralte Eichen und Buchen, Farn, dicht"
  },
  "20": {
   "name": "Lothlórien (Mallorn)",
@@ -185,8 +165,7 @@
   "farbe": "#c9b24a",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Mallorn-Bäume, Elanor-Blumen",
-  "anteil": 0.18
+  "bewuchs": "Mallorn-Bäume, Elanor-Blumen"
  },
  "21": {
   "name": "Alter Wald",
@@ -194,8 +173,7 @@
   "farbe": "#365f3a",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "knorrige Eichen, Moos, Nebel",
-  "anteil": 0.04
+  "bewuchs": "knorrige Eichen, Moos, Nebel"
  },
  "22": {
   "name": "Ithilien",
@@ -203,8 +181,7 @@
   "farbe": "#7aa85a",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Zypressen, Kräuter, Blumen",
-  "anteil": 0.04
+  "bewuchs": "Zypressen, Kräuter, Blumen"
  },
  "23": {
   "name": "Wald",
@@ -212,8 +189,7 @@
   "farbe": "#4a7f47",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Eichen, Birken",
-  "anteil": 0.64
+  "bewuchs": "Eichen, Birken"
  },
  "24": {
   "name": "Auenland",
@@ -221,8 +197,7 @@
   "farbe": "#8cc85a",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Obstbäume, Hecken, Blumen",
-  "anteil": 0.17
+  "bewuchs": "Obstbäume, Hecken, Blumen"
  },
  "25": {
   "name": "Rohan, Grasmeer",
@@ -230,8 +205,7 @@
   "farbe": "#a9d070",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "hohes Gras, einzelne Bäume",
-  "anteil": 0.78
+  "bewuchs": "hohes Gras, einzelne Bäume"
  },
  "26": {
   "name": "Gondor",
@@ -239,8 +213,7 @@
   "farbe": "#b9d48a",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Zypressen und Olivenhaine, Weinberge",
-  "anteil": 1.64
+  "bewuchs": "Zypressen und Olivenhaine, Weinberge"
  },
  "27": {
   "name": "Grasland (Eriador, Enedwaith, Wilderland)",
@@ -248,8 +221,7 @@
   "farbe": "#9fbc6c",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Haine, Hecken",
-  "anteil": 21.0
+  "bewuchs": "Haine, Hecken"
  },
  "28": {
   "name": "Rhûn, Steppe",
@@ -257,8 +229,7 @@
   "farbe": "#cdbf86",
   "deck": "grass_block",
   "fuell": "coarse_dirt",
-  "bewuchs": "trockenes Gras, wenig Bäume",
-  "anteil": 5.36
+  "bewuchs": "trockenes Gras, wenig Bäume"
  },
  "29": {
   "name": "Harad, Wüste",
@@ -266,8 +237,7 @@
   "farbe": "#e3c47f",
   "deck": "sand",
   "fuell": "sandstone",
-  "bewuchs": "Kakteen, tote Sträucher",
-  "anteil": 1.19
+  "bewuchs": "Kakteen, tote Sträucher"
  },
  "30": {
   "name": "Harad, Savanne",
@@ -275,8 +245,7 @@
   "farbe": "#c9b36a",
   "deck": "grass_block",
   "fuell": "coarse_dirt",
-  "bewuchs": "Schirmakazien-ähnliche Bäume, trockenes Gras",
-  "anteil": 0.68
+  "bewuchs": "Schirmakazien-ähnliche Bäume, trockenes Gras"
  },
  "31": {
   "name": "Khand",
@@ -284,8 +253,7 @@
   "farbe": "#b9764a",
   "deck": "red_sand",
   "fuell": "terracotta",
-  "bewuchs": "tote Sträucher",
-  "anteil": 0.41
+  "bewuchs": "tote Sträucher"
  },
  "32": {
   "name": "Aman, Eressëa",
@@ -293,8 +261,7 @@
   "farbe": "#d8e4a8",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "weiße und goldene Blumen, Mallorn",
-  "anteil": 2.67
+  "bewuchs": "weiße und goldene Blumen, Mallorn"
  },
  "33": {
   "name": "Númenor",
@@ -302,8 +269,7 @@
   "farbe": "#a9d89a",
   "deck": "grass_block",
   "fuell": "dirt",
-  "bewuchs": "Blumen, Obstbäume, Zypressen",
-  "anteil": 0.46
+  "bewuchs": "Blumen, Obstbäume, Zypressen"
  },
  "34": {
   "name": "Eis und Felsstrand Aman",
@@ -311,7 +277,14 @@
   "farbe": "#a8aaa8",
   "deck": "stone",
   "fuell": "stone",
-  "bewuchs": "keiner",
-  "anteil": 0.0
+  "bewuchs": "keiner"
+ },
+ "35": {
+  "name": "Harad, Dschungel",
+  "biom": "minecraft:jungle",
+  "farbe": "#2e6b3a",
+  "deck": "grass_block",
+  "fuell": "dirt",
+  "bewuchs": "Urwaldriesen, Lianen, Farn, dichtes Unterholz"
  }
 }

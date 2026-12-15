@@ -460,13 +460,139 @@ def bluete(r):
     return b
 
 
+# ---------------------------------------------------------------- Arten fuer Rhun, Savanne und Dschungel (v6)
+def _strebe(b, x0, y0, x1, y1, dx, dy, laenge, hoehe):
+    """Brettwurzel: waagerecht vom Stammrand nach aussen, nach aussen hin niedriger (Stuetzwurzel der Urwaldriesen)."""
+    for k in range(1, laenge + 1):
+        hh = max(1, hoehe - (k * hoehe) // (laenge + 1) - (1 if k > 1 else 0))
+        for z in range(hh):
+            b.log(x0 + dx * k, y0 + dy * k, z, None)
+            if k <= 2 and dx != 0 and dy != 0:
+                b.log(x0 + dx * k, y0 + dy * (k - 1), z, None)
+
+
+def urwaldriese(r):
+    """Dschungelriese: 2x2-Stamm, Brettwurzeln, breite flache Krone, Lianen am Stamm und Haengestraehnen."""
+    b = Baum(r, 'jungle', 'jungle')
+    h = r.randint(15, 24)
+    pts = kurve(r, h, r.uniform(0, 1.8), r.random() * 6.283, r.uniform(0, .8), step=3)
+    hb = int(h * r.uniform(.8, .9))
+    b.trunk([p for p in pts if p[2] <= hb] + [bei(pts, hb)], 2)
+    for (x0, y0, dx, dy) in ((0, 0, -1, -1), (1, 0, 1, -1), (0, 1, -1, 1), (1, 1, 1, 1)):
+        if r.random() < .85:
+            _strebe(b, x0, y0, x0, y0, dx, dy, r.randint(2, 4), r.randint(3, 5))
+    for (x0, y0, dx, dy) in ((0, 0, -1, 0), (1, 1, 1, 0), (0, 0, 0, -1), (1, 1, 0, 1)):
+        if r.random() < .45:
+            _strebe(b, x0, y0, x0, y0, dx, dy, r.randint(1, 3), r.randint(2, 3))
+    top = pts[-1] if pts[-1][2] <= hb else bei(pts, hb)
+    for _ in range(r.randint(3, 5)):
+        base = bei(pts, r.uniform(.6, .9) * hb)
+        tip = ast(b, base, r.random() * 6.283, r.uniform(3.5, 5), r.uniform(1, 3))
+        b.blob(tip, r.uniform(3.2, 4.2), r.uniform(3.2, 4.2), r.uniform(1.6, 2.2), ero=.5)
+    b.blob((top[0] + .5, top[1] + .5, top[2] + 1.2), r.uniform(4.2, 5.6), r.uniform(4.2, 5.6), r.uniform(2.0, 2.8), ero=.5)
+    efeu(b, r.randint(6, 12), int(hb * .85))
+    haengestraehnen(b, r.randint(10, 20), 1, 4)
+    if r.random() < .5: moos(b, .35)
+    return b
+
+
+def baobab(r):
+    """Affenbrotbaum: massiger runder Stamm (Radius 2 bis 3), oben wenige dicke Aeste mit lichten, flachen Laubschirmen."""
+    b = Baum(r, 'acacia', 'acacia')
+    h = r.randint(8, 12)
+    ph = r.random() * 6.283
+    for z in range(h + 1):
+        rad = 2.35 + .35 * math.sin(ph + z * .5) - .07 * z + (.5 if z < 2 else 0)
+        rad = max(rad, 1.5)
+        for x in range(-4, 5):
+            for y in range(-4, 5):
+                if x * x + y * y <= rad * rad:
+                    b.log(x, y, z, None)
+    top = (0.0, 0.0, float(h))
+    for k in range(r.randint(4, 6)):
+        a = k * 6.283 / 6 + r.uniform(-.3, .3)
+        L = r.uniform(3.5, 5.5)
+        tip = ast(b, (math.cos(a) * 1.2, math.sin(a) * 1.2, top[2] - 1), a, L, r.uniform(2, 4), 1)
+        if r.random() < .5:
+            tip2 = ast(b, tip, a + r.uniform(-.8, .8), r.uniform(1.5, 2.5), r.uniform(1, 2.2), 1)
+            tip = tip2
+        b.blob((tip[0], tip[1], tip[2] + .5), r.uniform(2.3, 3.0), r.uniform(2.3, 3.0), r.uniform(.8, 1.2), ero=.9)
+    if r.random() < .3: hoehle(b, 1, 2)
+    return b
+
+
+def akazie(r):
+    """Schirmakazie: schlanker, schiefer Stamm, Gabelung, flache weite Schirmkrone."""
+    b = Baum(r, 'acacia', 'acacia')
+    h = r.randint(5, 8)
+    pts = kurve(r, h, r.uniform(.8, 2.6), r.random() * 6.283, r.uniform(.2, .9), step=1)
+    hb = max(3, int(h * r.uniform(.55, .7)))
+    b.trunk([p for p in pts if p[2] <= hb] + [bei(pts, hb)], 1)
+    base = bei(pts, hb)
+    n = r.randint(2, 3)
+    a0 = r.random() * 6.283
+    for k in range(n):
+        a = a0 + k * 6.283 / n + r.uniform(-.4, .4)
+        tip = ast(b, base, a, r.uniform(2, 3.2), r.uniform(2, 3.2))
+        b.blob((tip[0], tip[1], tip[2] + .6), r.uniform(3.2, 4.6), r.uniform(3.2, 4.6), r.uniform(.8, 1.1), ero=.55)
+    wurzelanlauf(b, r.randint(0, 2), 1)
+    return b
+
+
+def bambus(r):
+    """Bambushain: Horst aus 4 bis 8 Halmen verschiedener Hoehe."""
+    b = Baum(r, 'jungle', 'jungle')
+    n = r.randint(4, 8)
+    zellen = [(x, y) for x in range(-2, 3) for y in range(-2, 3) if x * x + y * y <= 5]
+    r.shuffle(zellen)
+    for (x, y) in zellen[:n]:
+        H = r.randint(7, 13)
+        for z in range(H):
+            lv = 'large' if z >= H - 2 else 'small' if z >= H - 4 else 'none'
+            b.extra[(x, y, z)] = 'bamboo[age=%d,leaves=%s,stage=0]' % (1 if z >= 1 else 0, lv)
+    return b
+
+
+def banyan(r):
+    """Banyan oder Wuergefeige: breite Krone auf kurzem Stamm, vom Kronenrand haengen Luftwurzeln als Staemme bis zum Boden."""
+    b = Baum(r, 'mangrove' if r.random() < .0 else 'jungle', 'jungle')
+    h = r.randint(7, 10)
+    pts = kurve(r, h, r.uniform(0, 1.2), r.random() * 6.283, r.uniform(0, .6), step=2)
+    b.trunk(pts, 2)
+    top = pts[-1]
+    tips = []
+    for k in range(r.randint(4, 6)):
+        a = k * 6.283 / 5 + r.uniform(-.4, .4)
+        base = bei(pts, r.uniform(.6, .9) * h)
+        tip = ast(b, base, a, r.uniform(4, 6.5), r.uniform(0, 2))
+        tips.append(tip)
+        b.blob((tip[0], tip[1], tip[2] + .8), r.uniform(3.0, 3.8), r.uniform(3.0, 3.8), r.uniform(1.4, 1.9), ero=.5)
+    b.blob((top[0] + .5, top[1] + .5, top[2] + 1.0), 3.8, 3.8, 2.2, ero=.5)
+    for tip in tips:
+        if r.random() < .8:
+            x, y = int(round(tip[0])), int(round(tip[1]))
+            for z in range(int(tip[2]) - 1, -1, -1):
+                if (x, y, z) in b.logs: break
+                b.log(x, y, z, None)
+    for _ in range(r.randint(2, 4)):
+        a = r.random() * 6.283; d = r.uniform(2.5, 4.5)
+        x, y = int(round(math.cos(a) * d)), int(round(math.sin(a) * d))
+        zt = int(top[2] - 3)
+        for z in range(zt, -1, -1): b.log(x, y, z, None)
+    wurzelanlauf(b, r.randint(2, 4), 2)
+    efeu(b, r.randint(2, 5), h)
+    return b
+
+
 ARTEN = {
     'oak': eiche, 'beech': buche, 'birch': birke, 'willow': weide, 'spruce': fichte, 'pine': kiefer,
     'ancient': uralte_eiche, 'cherry': kirsche, 'blossom': bluete, 'cypress': zypresse, 'olive': olive, 'stonepine': pinie, 'palm': palme, 'dead': totbaum,
+    'jungle': urwaldriese, 'baobab': baobab, 'acacia': akazie, 'bamboo': bambus, 'banyan': banyan,
 }
 ARTNAMEN = {
     'oak': 'Eiche', 'beech': 'Buche', 'birch': 'Birke', 'willow': 'Trauerweide', 'spruce': 'Fichte', 'pine': 'Waldkiefer',
     'ancient': 'Uralter Baum', 'cherry': 'Kirschbaum', 'blossom': 'Bluetenbaum', 'cypress': 'Zypresse', 'olive': 'Olive', 'stonepine': 'Pinie', 'palm': 'Dattelpalme', 'dead': 'Totholzbaum',
+    'jungle': 'Urwaldriese', 'baobab': 'Affenbrotbaum', 'acacia': 'Schirmakazie', 'bamboo': 'Bambushain', 'banyan': 'Banyan (Wuergefeige)',
 }
 
 
@@ -540,7 +666,7 @@ if __name__ == '__main__':
             'oak_leaves': (86, 140, 50), 'birch_leaves': (128, 167, 85), 'spruce_leaves': (60, 100, 60), 'acacia_leaves': (110, 150, 60),
             'jungle_leaves': (60, 150, 40), 'oak_log': (110, 85, 50), 'birch_log': (225, 225, 215), 'spruce_log': (70, 52, 32),
             'dark_oak_log': (55, 40, 25), 'acacia_log': (120, 110, 100), 'jungle_log': (95, 80, 45), 'vine': (40, 110, 30),
-            'brown_mushroom_block': (150, 110, 80), 'moss_carpet': (90, 110, 40),
+            'brown_mushroom_block': (150, 110, 80), 'moss_carpet': (90, 110, 40), 'bamboo': (150, 170, 60),
         }.get(n, (255, 0, 255))
         f = 1.0 - 0.025 * tief
         return tuple(int(max(0, min(255, c * f))) for c in base)

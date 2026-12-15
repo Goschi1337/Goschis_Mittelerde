@@ -456,13 +456,15 @@ def doline(v, i):
                 v.set(x, y, -1, wahl(v, ['stone', 'andesite', 'grass_block']))
                 if v.r.random() < .3: v.set(x, y, 0, 'stone') if False else None
     if wasser:
+        # Wasserspiegel auf der Hoehe, in der die Mulde 55 % des Radius breit ist; nur Zellen, deren Boden darunter liegt, werden gefuellt.
+        RW = R * .55
+        WL = -1 - int(D * (1 - .55 ** 2) + .5)
         for x in range(-int(R), int(R) + 1):
             for y in range(-int(R), int(R) + 1):
-                if math.hypot(x, y) <= R * .45: v.set(x, y, -D - 0 if False else -1 - max(1, D // 2), 'water') if False else None
-        for x in range(-int(R), int(R) + 1):
-            for y in range(-int(R), int(R) + 1):
-                if math.hypot(x, y) <= R * .5:
-                    for z in range(-D, -D + 3): v.set(x, y, z, 'water')
+                d = math.hypot(x, y)
+                if d <= RW:
+                    zf = -1 - int(D * (1 - (d / R) ** 2) + .5)
+                    for z in range(zf + 1, WL + 1): v.set(x, y, z, 'water')
     for _ in range(10):
         a = uni(v, 0, 6.28); d = uni(v, 1, R * .9)
         v.put(round(math.cos(a) * d), round(math.sin(a) * d), -1 - int(D * (1 - (d / R) ** 2) + .5) + 1, wahl(v, ['fern', 'moss_carpet', 'brown_mushroom']))

@@ -3,7 +3,7 @@ import elemente
 from katalog import elem, KAT
 
 NAMEN = {'oak': 'Eiche', 'beech': 'Buche', 'birch': 'Birke', 'willow': 'Weide', 'spruce': 'Fichte', 'pine': 'Kiefer', 'ancient': 'Uralter Baum',
-         'cypress': 'Zypresse', 'olive': 'Olivenbaum', 'stonepine': 'Pinie', 'palm': 'Palme', 'dead': 'Toter Baum', 'cherry': 'Kirschbaum', 'blossom': 'Bluetenbaum'}
+         'cypress': 'Zypresse', 'olive': 'Olivenbaum', 'stonepine': 'Pinie', 'palm': 'Palme', 'dead': 'Toter Baum', 'jungle': 'Urwaldriese', 'baobab': 'Affenbrotbaum', 'acacia': 'Schirmakazie', 'bamboo': 'Bambushain', 'banyan': 'Banyan (Wuergefeige)', 'cherry': 'Kirschbaum', 'blossom': 'Bluetenbaum'}
 
 
 def _reg(art):

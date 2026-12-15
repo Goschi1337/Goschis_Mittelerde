@@ -71,8 +71,7 @@ def kamin(v, x, ycen, zspitze, mat='stone_bricks', breit=False):
         v.set(x, ycen, z, mat)
         if z < 2 and breit:
             for dy in (-1, 1): v.set(x, ycen + dy, z, mat)
-    v.set(x, ycen, zspitze + 1, '%s_slab[type=bottom]' % mat.replace('_bricks', '_brick') if mat == 'stone_bricks' else 'cobblestone_slab[type=bottom]')
-    v.set(x, ycen, zspitze + 2, 'campfire[lit=true,signal_fire=false]')
+    v.set(x, ycen, zspitze + 1, 'campfire[lit=true,signal_fire=false]')   # direkt auf dem Vollblock, keine Halbplatte darunter
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         v.set(x + dx, ycen + dy, zspitze, mat) if v.r.random() < .0 else None
 

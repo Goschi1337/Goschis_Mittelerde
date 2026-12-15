@@ -125,6 +125,11 @@ _ZART = ('campfire', 'candle', 'torch', 'pressure_plate', 'carpet', 'flower_pot'
          'red_mushroom', 'sweet_berry_bush', 'wheat', 'carrots', 'potatoes', 'beetroots', 'moss_carpet', 'azalea', 'pink_petals', 'sugar_cane', 'lantern', 'fence', 'wall',
          'chest', 'barrel', 'bed', 'anvil', 'cauldron', 'composter', 'grindstone', 'furnace', 'crafting_table', 'cactus', 'bell')
 
+_STRIKT = ('campfire', 'candle', 'torch', 'pressure_plate', 'carpet', 'flower_pot', 'skull', 'cake', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'dead_bush',
+           'poppy', 'dandelion', 'cornflower', 'oxeye_daisy', 'azure_bluet', 'red_tulip', 'pink_tulip', 'allium', 'lily_of_the_valley', 'lilac', 'sapling', 'brown_mushroom',
+           'red_mushroom', 'sweet_berry_bush', 'wheat', 'carrots', 'potatoes', 'beetroots', 'moss_carpet', 'azalea', 'pink_petals', 'sugar_cane', 'lantern')
+
+
 def _ist(n, liste):
     return any(n == k or n.endswith('_' + k) for k in liste)
 
@@ -135,8 +140,13 @@ def _unten_ok(v, x, y, z):
         return z - 1 < 0          # gewachsener Boden (nur fuer z = 0 und darunter)
     if u == 'air': return False
     n, p = teile(u)
-    if n.endswith('_slab') and p.get('type') == 'bottom':
-        p['type'] = 'top'; v.b[(x, y, z - 1)] = baue(n, p); return True
+    if n.endswith('_slab'):
+        # Halbplatte unter Feuer/Zaun/Laterne: durch Vollblock ersetzen (obere Platte wuerde nach unten eine halbe Luecke lassen)
+        from voxel import _VOLL
+        base = n[:-5]
+        voll = _VOLL.get(base) or (base if base.endswith(('_planks', 'bricks', 'cobblestone', 'stone', 'sandstone', 'tiles', 'blackstone', 'andesite', 'granite', 'diorite', 'quartz')) else base + '_planks')
+        if base.endswith('_brick'): voll = base + 's'
+        v.b[(x, y, z - 1)] = voll; return True
     if _ist(n, ('campfire', 'candle', 'torch', 'carpet', 'pressure_plate')): return False
     if n.endswith('_leaves') and False: return False
     return True
@@ -153,6 +163,8 @@ def stuetzen(v):
         if not _ist(n, _ZART) and n not in ('soul_lantern',): continue
         x, y, z = p
         if _unten_ok(v, x, y, z): continue
+        if not _ist(n, _STRIKT):
+            continue        # Zaeune, Moebel usw. duerfen seitlich haengen (Fluegel, Stege); nur Halbplatten darunter werden ersetzt
         # herabsetzen auf die naechste tragende Flaeche innerhalb 3 Bloecken, sonst weg
         for dz in (1, 2, 3):
             u = v.b.get((x, y, z - dz - 1))

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Mittelerde-Welt, Schritt 3: Hoehenmodell Version 5.
+Mittelerde-Welt, Schritt 3: Hoehenmodell Version 6 (Rahmen 55 x 40, Rhun und Harad angehaengt). Das Ergebnis wird im Skript selbst mit der freigegebenen Fassung v5 verbunden (siehe Abschnitt Verbinden).
 
 Liest karte_daten.json (aus dem freigegebenen Kartenentwurf) und erzeugt:
-  out/hoehe_v5.npy       Hoehe als float32, Y-Werte (Meeresspiegel = 63)
-  out/hoehe_v5.png       16-Bit-Graustufen, Wert = (Y + 64) * 100
-  out/masken_v5.npz      land, see, fluss, lava
-  out/relief_v5.png      Reliefkarte (Schummerung + Hoehenfarben)
+  out/hoehe_v6.npy       Hoehe als float32, Y-Werte (Meeresspiegel = 63)
+  out/hoehe_v6.png       16-Bit-Graustufen, Wert = (Y + 64) * 100
+  out/masken_v6.npz      land, see, fluss, lava
+  out/relief_v6.png      Reliefkarte (Schummerung + Hoehenfarben)
   out/hoehe_code.png     8-Bit-Codierung fuer die Web-Vorschau (R = Hoch-, G = Tiefbyte)
 
 Raster: 60 Pixel pro 1.000 Bloecke, also 1 Pixel = 16,7 Bloecke (2700 x 1800 Pixel).
@@ -19,7 +19,8 @@ from scipy import ndimage as ndi
 
 R = 60                      # Pixel pro 1.000 Bloecke
 K = R / 30.0
-W, H = 45 * R, 30 * R
+W, H = 55 * R, 40 * R                 # Entwurfsrahmen 55 x 40 (Endrahmen 60 x 40 nach dem Westmeer-Einschub)
+EXTW, EXTH = 10 * R, 10 * R          # Streifen im Osten und Sueden, die zum freigegebenen Rahmen 45 x 30 hinzukommen
 BPP = 1000.0 / R            # Bloecke pro Pixel
 SEA = 63
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,15 +76,23 @@ def dist_to(mask):
 
 
 def noise(scale_px, seed):
-    """Skala in Pixeln bei R=30 (also 33,3 Bloecke je Einheit); intern mit K auf das Raster umgerechnet."""
-    s = scale_px * K
-    f = max(1, int(s // 5))
+    """Skala in Pixeln bei R=30 (also 33,3 Bloecke je Einheit); intern mit K auf das Raster umgerechnet.
+    Das weisse Rauschen im alten Rahmen (45 x 30) ist exakt das von v5 (gleicher Zufallsgenerator, gleiche Reihenfolge), im neuen
+    Streifen kommen unabhaengige Zufallszahlen dazu, danach wird ueber den ganzen Rahmen gefiltert. So gibt es keine Naht und keine
+    Nullstellen-Geraden; das Gelaende im alten Rahmen aendert sich nur in Randnaehe leicht (v5 gilt dort ohnehin, siehe unten).
+    Der alte Rahmen ist hier W - EXTW breit (auch nach dem Westmeer-Einschub)."""
+    s_ = scale_px * K
+    f = max(1, int(s_ // 5))
+    H0_, W0_ = H - EXTH, W - EXTW
+    hh0, ww0 = -(-H0_ // f), -(-W0_ // f)
     hh, ww = -(-H // f), -(-W // f)
-    rs = np.random.RandomState(seed)
-    n = ndi.gaussian_filter(rs.standard_normal((hh, ww)).astype(np.float32), s / f, mode='reflect')
+    white = np.random.RandomState(seed + 9001).standard_normal((hh, ww)).astype(np.float32)
+    white[:hh0, :ww0] = np.random.RandomState(seed).standard_normal((hh0, ww0)).astype(np.float32)
+    n = ndi.gaussian_filter(white, s_ / f, mode='reflect')
     if f > 1:
         n = ndi.zoom(n, f, order=3)[:H, :W]
-    return n / (n.std() * 2.0)          # etwa -1 .. 1
+    n[:, -1] = n[:, -2]; n[-1, :] = n[-2, :]       # ndi.zoom (mode constant) verfaelscht die letzte Zeile und Spalte
+    return (n / (n.std() * 2.0)).astype(np.float32)
 
 
 def ridged(scale_px, seed):
@@ -101,7 +110,7 @@ def smoothstep(a, b, x):
 
 # ---------------------------------------------------------------- Land und Meer
 log('Land und Meer')
-coast = cr([tuple(q) for q in D['coast']], False) + [(46, 31), (46, -1)]
+coast = cr([tuple(q) for q in D['coast']], False)       # die Kueste laeuft jetzt um Harad und Rhun herum bis zum Nordrand
 land = poly_mask(coast)
 land |= poly_mask(cr([tuple(q) for q in D['aman']], True))
 land |= poly_mask(cr([tuple(q) for q in D['numenor']], True))
@@ -134,9 +143,12 @@ for f_i, f in enumerate(D['forests']):
 
 rough = ridged(25, 11)
 h += reg['ice'] * (10 + 22 * rough)
-h += reg['rhun'] * (12 + 6 * n_mid)
+h += reg['rhun'] * (12 + 6 * n_mid + 9 * n_big)
 dunes = ridged(12, 12)
 h = h * (1 - reg['harad']) + reg['harad'] * (70 + 12 * dunes + 4 * n_mid)
+# Fern-Harad: Savanne (sanfte Huegel) und Dschungel (feucht, zerfurcht)
+h = h * (1 - .85 * reg['savanne']) + .85 * reg['savanne'] * (74 + 9 * n_mid + 6 * n_big)
+h = h * (1 - .85 * reg['dschungel']) + .85 * reg['dschungel'] * (72 + 14 * n_mid + 10 * n_big + 18 * rough)
 h += reg['shire'] * 6 * n_mid
 h += reg['rohan'] * 10
 h += reg['gondor'] * 6
@@ -157,7 +169,8 @@ shape = 0.10 + 0.90 * np.clip(crest * 2.2, 0, 1) ** 1.6
 along = noise(25, 31)
 #       Gipfel-Y, Kernhalbbreite, Fusshalbbreite (Bloecke); None = ersetzt durch Mordor-Wall
 CH = [(190, 480, 1200), (190, 480, 1200), (270, 620, 1500), (245, 560, 1400), (225, 480, 1200), (190, 420, 1000), (250, 560, 1400),
-      (266, 600, 1500), None, None, (140, 320, 800), (112, 220, 600), (118, 240, 650), (118, 240, 650), (292, 540, 1300), None, None]
+      (266, 600, 1500), None, None, (140, 320, 800), (112, 220, 600), (118, 240, 650), (118, 240, 650), (292, 540, 1300), None, None,
+      (236, 450, 1100), (196, 380, 900), (190, 340, 900)]       # Orocarni, Ered Harmal, Berge des Suedens
 assert len(CH) == len(D['chains']), (len(CH), len(D['chains']))
 hm = np.zeros_like(h)
 for spec, ch in zip(CH, D['chains']):
@@ -286,7 +299,8 @@ h = np.where(pools, Gm - 2.4, h)
 # ---------------------------------------------------------------- Gewaesser
 log('Gewaesser')
 LAKES = [('Evendim', 15.9, 7.2, .6, .35), ('Esgaroth-See', 34.9, 7.8, .35, .65), ('Meer von Rhun', 40.5, 14.3, 1.7, 1.0),
-         ('Meer von Nurnen', 41.7, 27.9, 1.4, .55), ('Nen Hithoel', 31.3, 17.4, .5, .9), ('Spiegelsee', 27.1, 13.5, .17, .12)]
+         ('Meer von Nurnen', 41.7, 27.9, 1.4, .55), ('Nen Hithoel', 31.3, 17.4, .5, .9), ('Spiegelsee', 27.1, 13.5, .17, .12),
+         ('Cuiviénen', 49.4, 13.1, .4, .3)]
 LK = {}
 for i, (nm, cx, cy, rx, ry) in enumerate(LAKES):
     q = ((xx - cx * R) / (rx * R)) ** 2 + ((yy - cy * R) / (ry * R)) ** 2
@@ -350,7 +364,7 @@ for rv_ in D['rivers']:
         out_start[rv_['from']] = (iy[0], ix[0])
 
 # Regen: Gebirge nass, Mordor und Harad trocken
-rain = (0.7 + 0.9 * smoothstep(90, 260, h)) * (1 - .88 * reg['harad']) * (1 - .45 * reg['rhun']) * (1 - .4 * reg['ice']) * (1 - .97 * reg['mordor'])
+rain = (0.7 + 0.9 * smoothstep(90, 260, h)) * (1 - .88 * reg['harad']) * (1 - .55 * reg['savanne']) * (1 + .7 * reg['dschungel']) * (1 - .45 * reg['rhun']) * (1 - .4 * reg['ice']) * (1 - .97 * reg['mordor']) * (1 - .8 * reg['area%d' % next(i_ for i_, a_ in enumerate(AREAS) if a_['n'] == 'Khand')])
 rain = np.where(land, rain, 0).astype(np.float32)
 seed = (~land) | lake_big
 key = np.where(lake_big, 0, hb).astype(np.float32)
@@ -387,7 +401,12 @@ nat = np.zeros_like(land)
 if nlab:
     areas = ndi.sum(cand, lab, range(1, nlab + 1))
     mx = ndi.maximum(dep, lab, range(1, nlab + 1))
-    good = [i + 1 for i in range(nlab) if areas[i] >= 150 and mx[i] >= 4.0]
+    com = ndi.center_of_mass(cand, lab, range(1, nlab + 1))
+    def _neu(i):
+        cy_, cx_ = com[i]
+        return cx_ >= W - EXTW or cy_ >= H - EXTH
+    good = [i + 1 for i in range(nlab) if areas[i] >= 150 and mx[i] >= 4.0
+            and (not _neu(i) or (areas[i] >= 400 and mx[i] >= 7.0 and reg['ice'][int(com[i][0]), int(com[i][1])] < 0.2))]
     nat = np.isin(lab, good)
 log('  natuerliche Seen:', len(good) if nlab else 0)
 
@@ -440,6 +459,13 @@ def sxm(x):
 def ins(a):
     return np.concatenate([a[:, :XC], np.repeat(a[:, XC - 1:XC], XWP, axis=1), a[:, XC:]], axis=1)
 assert not land[:, XC - 1].any(), 'Einschubspalte liegt auf Land'
+# Speicher: alle Zwischenfelder, die nach dem Einschub nicht mehr gebraucht werden, vorher freigeben (8 GB Arbeitsspeicher)
+_keep = {'A', 'bach', 'd_in', 'd_out', 'dep', 'h', 'lake_water', 'land', 'lava', 'mw', 'river', 'seabed', 'sgn', 'shape', 'sumpf', 'wl'}
+for k_ in list(globals()):
+    v_ = globals()[k_]
+    if isinstance(v_, np.ndarray) and v_.shape == (H, W) and k_ not in _keep and not k_.startswith('_') and k_ != 'reg':
+        del globals()[k_]
+import gc; gc.collect()
 for k_, v_ in list(globals().items()):
     if isinstance(v_, np.ndarray) and v_.shape == (H, W):
         globals()[k_] = ins(v_)
@@ -456,16 +482,51 @@ seabed = np.minimum(seabed, 60.5)
 h = np.where(land, h, seabed).astype(np.float32)
 log('Meer: tiefster Punkt Y %.0f' % h[~land].min())
 
+# ---------------------------------------------------------------- Verbinden mit der freigegebenen Fassung v5
+# Im alten Rahmen (3000 x 1800 Pixel im Endrahmen) gelten die Daten von v5 unveraendert. Die beiden letzten Zeilen und Spalten
+# (Randartefakt von ndi.zoom in v5) und alles ausserhalb kommen aus v6; die Hoehendifferenz an der Naht klingt ueber 60 Pixel
+# (1.000 Bloecke) ab, damit es keine Stufe gibt.
+log('Verbinden mit v5')
+H5_, W5_ = 30 * R, 50 * R
+_h5 = np.load(os.path.join(OUT, 'hoehe_v5.npy')); _m5 = np.load(os.path.join(OUT, 'masken_v5.npz'))
+_w5 = np.load(os.path.join(OUT, 'wasser_v5.npz'))['wasserspiegel']; _a5 = np.load(os.path.join(OUT, 'abfluss_v5.npz'))['abfluss']
+_g5 = np.load(os.path.join(OUT, 'regionen_v5.npz'))
+assert _h5.shape == (H5_, W5_) and W == W5_ + EXTW and H == H5_ + EXTH, (_h5.shape, W, H)
+# v5 gilt bis Zeile 1700 (28,3 im Entwurfsrahmen) und Spalte 2930 (48,8 Endrahmen): dahinter liegen Khand und die Wueste Harads, deren
+# v5-Raender (Teiche am Kartenrand, abgeschnittene Fluesse) nicht zur erweiterten Karte passen und die Wasserlaeufe des Ostens und Suedens kreuzen.
+_trust = np.zeros((H, W), bool); _trust[:1700, :2930] = True
+_dist, (_iy, _ix) = ndi.distance_transform_edt(~_trust, return_indices=True)
+_fade = 1.0 - smoothstep(0, 60, _dist)
+def _pad(a_, fill):
+    o_ = np.full((H, W), fill, a_.dtype); o_[:a_.shape[0], :a_.shape[1]] = a_; return o_
+_dh = np.zeros((H, W), np.float32); _dh[:H5_, :W5_] = _h5 - h[:H5_, :W5_]
+_dh = ndi.gaussian_filter(_dh, 6)               # glatt, sonst entstehen Streifen entlang der Naht
+_dh = _dh[_iy, _ix] * _fade
+_wd = _dh
+h = np.where(_trust, _pad(_h5, 0), h + _dh).astype(np.float32)
+land = np.where(_trust, _pad(_m5['land'], False), land)
+lake_water = np.where(_trust, _pad(_m5['see'], False), lake_water)
+river = np.where(_trust, _pad(_m5['fluss'], False), river)
+bach = np.where(_trust, _pad(_m5['bach'], False), bach)
+sumpf = np.where(_trust, _pad(_m5['sumpf'], False), sumpf)
+lava = np.where(_trust, _pad(_m5['lava'], False), lava)
+wl = np.where(_trust, _pad(_w5.astype(np.float32), np.nan), wl + np.where(np.isfinite(wl), _wd, 0)).astype(np.float32)
+A = np.where(_trust, _pad(_a5.astype(np.float32), 0), A).astype(np.float32)
+for _k in _g5.files:
+    reg[_k] = np.where(_trust, _pad(_g5[_k].astype(np.float32) / 255, 0), reg[_k]).astype(np.float32)
+for _n in ('_h5', '_m5', '_w5', '_a5', '_g5', '_dist', '_iy', '_ix', '_dh', '_wd'):
+    globals().pop(_n, None)
+sea_mask = ~land
 # ---------------------------------------------------------------- Abschluss
 h = np.where(land, np.maximum(h, SEA + 1.0 * (d_in > 0) * (~lake_water) * (~river)), h)
 h = np.clip(h, -60, 320).astype(np.float32)
 sea_mask = ~land
-np.save(os.path.join(OUT, 'hoehe_v5.npy'), h)
-np.savez_compressed(os.path.join(OUT, 'masken_v5.npz'), land=land, see=lake_water, fluss=river, bach=bach, sumpf=sumpf, lava=lava)
-np.savez_compressed(os.path.join(OUT, 'wasser_v5.npz'), wasserspiegel=wl)
-np.savez_compressed(os.path.join(OUT, 'abfluss_v5.npz'), abfluss=A.astype(np.float32))       # Einzugsgebiet je Pixel, fuer die Flussbreite am Quellkopf
+np.save(os.path.join(OUT, 'hoehe_v6.npy'), h)
+np.savez_compressed(os.path.join(OUT, 'masken_v6.npz'), land=land, see=lake_water, fluss=river, bach=bach, sumpf=sumpf, lava=lava)
+np.savez_compressed(os.path.join(OUT, 'wasser_v6.npz'), wasserspiegel=wl)
+np.savez_compressed(os.path.join(OUT, 'abfluss_v6.npz'), abfluss=A.astype(np.float32))       # Einzugsgebiet je Pixel, fuer die Flussbreite am Quellkopf
 v16 = np.clip((h + 64) * 100, 0, 65535).astype(np.uint16)
-Image.fromarray(v16).save(os.path.join(OUT, 'hoehe_v5.png'))
+Image.fromarray(v16).save(os.path.join(OUT, 'hoehe_v6.png'))
 v16c = v16[::2, ::2]                      # Web-Vorschau: halbe Aufloesung
 code = np.zeros(v16c.shape + (3,), np.uint8)
 code[..., 0] = (v16c >> 8).astype(np.uint8)
@@ -491,6 +552,8 @@ col = np.where(land[..., None], land_c, sea_c)
 def tint(c, m, rgb, k):
     return c * (1 - k * m[..., None]) + np.array(rgb, np.float32) * k * m[..., None]
 col = tint(col, reg['harad'], hexc('#dcc07c'), .75)
+col = tint(col, reg['savanne'], hexc('#c8b866'), .5)
+col = tint(col, reg['dschungel'], hexc('#2e6b3a'), .55)
 col = tint(col, reg['rhun'], hexc('#cdbf86'), .5)
 col = tint(col, reg['ice'], hexc('#eef4f7'), .7)
 col = tint(col, reg['mordor'], hexc('#6a5850'), .75)
@@ -525,7 +588,7 @@ col = col * (1 - .55 * rock[..., None]) + np.array(hexc('#6b625b'), np.float32) 
 fac = 0.45 + 0.85 * shade
 img = np.clip(col * fac[..., None], 0, 255).astype(np.uint8)
 im = Image.fromarray(img)
-im.save(os.path.join(OUT, 'relief_v5_roh.png'))
+im.save(os.path.join(OUT, 'relief_v6_roh.png'))
 
 # Beschriftete Fassung mit Raster und Wahrzeichen
 dr = ImageDraw.Draw(im)
@@ -535,10 +598,10 @@ try:
     fnb = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 14)
 except Exception:
     fnt = fnb = None
-for gx_ in range(5, 50, 5):
+for gx_ in range(5, 60, 5):
     dr.line([(gx_ * R, 0), (gx_ * R, H)], fill=(255, 255, 255, 90), width=1)
     dr.text((gx_ * R + 3, 2), '%d.000' % gx_, fill=(255, 255, 255), font=fnt)
-for gy_ in range(5, 30, 5):
+for gy_ in range(5, 40, 5):
     dr.line([(0, gy_ * R), (W, gy_ * R)], fill=(255, 255, 255, 90), width=1)
     dr.text((3, gy_ * R + 2), '%d.000' % gy_, fill=(255, 255, 255), font=fnt)
 for s in D['sites']:
@@ -546,8 +609,8 @@ for s in D['sites']:
         x, y = sxm(s['x']) * R, s['y'] * R
         dr.ellipse([x - 4, y - 4, x + 4, y + 4], fill=(194, 53, 47), outline=(255, 255, 255))
         dr.text((x + 7, y - 8), s['n'], fill=(255, 255, 255), font=fnb, stroke_width=2, stroke_fill=(0, 0, 0))
-im.save(os.path.join(OUT, 'relief_v5.png'))
-Image.open(os.path.join(OUT, 'relief_v5_roh.png')).convert('RGB').save(os.path.join(OUT, 'relief.jpg'), quality=88)
+im.save(os.path.join(OUT, 'relief_v6.png'))
+Image.open(os.path.join(OUT, 'relief_v6_roh.png')).convert('RGB').save(os.path.join(OUT, 'relief.jpg'), quality=88)
 # Regionsmasken fuer die Biomzuordnung (0 bis 255)
-np.savez_compressed(os.path.join(OUT, 'regionen_v5.npz'), **{k_: np.clip(v_ * 255, 0, 255).astype(np.uint8) for k_, v_ in reg.items()})
+np.savez_compressed(os.path.join(OUT, 'regionen_v6.npz'), **{k_: np.clip(v_ * 255, 0, 255).astype(np.uint8) for k_, v_ in reg.items()})
 log('fertig')
