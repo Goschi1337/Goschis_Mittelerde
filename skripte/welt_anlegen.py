@@ -6,6 +6,7 @@ Aufruf:
     python welt_anlegen.py Weltordner SpawnX SpawnY SpawnZ Grenzmitte_X Grenzmitte_Z Grenzgroesse [Name]
 Die Regionsdateien muessen schon in Weltordner/region liegen.
 """
+import glob
 import gzip, os, struct, sys, time
 
 def _s(t):
@@ -63,3 +64,8 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(d, 'region'), exist_ok=True)
     open(os.path.join(d, 'level.dat'), 'wb').write(level_dat(name, sx, sy, sz, bx, bz, bs))
     print('level.dat geschrieben:', os.path.join(d, 'level.dat'))
+
+    if glob.glob(os.path.join(d, 'region', '*.mca')):          # Abnahmepruefung bei jeder Welt
+        import pruefe_welt
+        if pruefe_welt.pruefe(d):
+            sys.exit('Abnahmepruefung NICHT bestanden: Welt nicht als fertig liefern.')

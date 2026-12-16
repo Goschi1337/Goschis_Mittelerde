@@ -73,6 +73,7 @@ def gelaende():
     n = 2 * WIN + 1
     x0, z0 = CX - WIN, CZ - WIN
     Sb = np.zeros((n, n), np.int32)
+    RW = np.full((n, n), -999, np.int32)      # vorhandenes Wasser der Region (z. B. der Fluss an der Muendung)
     RA = {}
     for (rx, rz) in REGIONEN:
         RA[(rx, rz)] = A = E.region_arrays(rx, rz)
@@ -85,6 +86,8 @@ def gelaende():
             continue
         sub = A['S'][np.ix_(zs[mz] - az0, xs[mx] - ax0)]
         Sb[np.ix_(mz, mx)] = sub
+        rwl = A['wl'][np.ix_(zs[mz] - az0, xs[mx] - ax0)]
+        RW[np.ix_(mz, mx)] = np.where(rwl > sub, rwl, -999)      # nur echtes Wasser, nicht der trockene Uferstreifen
     xs = np.arange(x0, x0 + n)[None, :] - CX
     zs = np.arange(z0, z0 + n)[:, None] - CZ
     u = np.broadcast_to(xs, (n, n)).astype(float); w = np.broadcast_to(zs, (n, n)).astype(float)
@@ -146,6 +149,8 @@ def gelaende():
         cur = float(g_) if cur is None else min(cur - step / 150.0, float(g_) + 0.0)
         lf.append(cur); prev_p = (pu, pw)
     levels = np.array(lf)
+    if (RW > -900).any():
+        levels = np.maximum(levels, RW.max())      # Bach nie tiefer als der Fluss, in den er muendet (sonst Wasserwaende)
     # Pegel hoechstens 1 Block Gefaelle je 12 Bloecke, mindestens nicht ueber Ufer
     for i in range(len(levels)):
         pass
@@ -163,25 +168,33 @@ def gelaende():
     for zi in range(n):
         for xi in range(n):
             d = ds[zi, xi]
-            if d > 12: continue
-            Lf = float(lvl_at[zi, xi])
-            e_ = Lf + 0.889; yt = math.floor(e_); hf = e_ - yt
-            low = hf < 0.0555; hi_ = hf >= 0.833
-            lev = 0 if (hi_ or low) else int(min(7, max(1, round(8 - 9 * hf))))
-            L = int(yt - 1 if low else yt)               # Wasseroberkante (Blockhoehe)
+            if d > 12 or RW[zi, xi] > -900: continue      # Muendung: das Flusswasser bleibt unveraendert
+            # ganze Bloecke, nur Quellbloecke: Wasseroberkante = oberster Sandblock des Ufers
+            L = int(math.floor(float(lvl_at[zi, xi]) + 0.5))
+            lev = 0
             furt = abs(zi - WIN - rw(xi - WIN)) <= 4 and abs(xi - WIN - FURT_U) <= 14      # Furt der Strasse durch den Snowbourn
             if d <= wide and furt:
                 S[zi, xi] = L - 1
                 WL[zi, xi] = L; FBW[zi, xi] = 0.5; WN[zi, xi] = L; LEV[zi, xi] = lev
-            elif d <= wide:
+            elif d <= wide and zi < n - 5:             # am Fensterrand endet der Bach: dort Boeschung statt offenes Wasser
                 S[zi, xi] = L - 2 + (1 if d > 2.0 else 0)
                 WL[zi, xi] = L; LEV[zi, xi] = lev
                 FBW[zi, xi] = 0.5; WN[zi, xi] = L
             else:
                 f = float(np.clip((d - wide) / (12 - wide), 0, 1))
-                bank = L + 1
+                bank = L + 1                                   # nur die Boeschung weiter aussen; der Uferrand folgt unten
                 S[zi, xi] = int(round(bank * (1 - f) + S[zi, xi] * f))
                 if d <= 6: FBW[zi, xi] = 0.5; WN[zi, xi] = L
+    # Uferrand (2 Bloecke breit): oberster Block auf Hoehe des Wassers
+    bach = WL > -900
+    dist, (iz, ix) = _nd.distance_transform_edt(~bach, return_indices=True)
+    rand = ~bach & (RW <= -900) & (dist < 2.9)
+    S[rand] = WL[iz[rand], ix[rand]]
+    if (RW > -900).any():                                    # Muendung: auch am Fluss liegt der Uferrand auf Wasserhoehe
+        dr, (jz, jx) = _nd.distance_transform_edt(RW <= -900, return_indices=True)
+        ufer = ~bach & (RW <= -900) & (dr < 1.5) & (dist < 13) & (S > RW[jz, jx])
+        ufer &= _nd.maximum_filter(WL, 3) <= RW[jz, jx]      # nicht dort, wo hoeheres Bachwasser anliegt
+        S[ufer] = RW[jz, jx][ufer]
     BACH = (WL, FBW, WN, LEV)
     return Sb, S, RA, hc
 
@@ -189,6 +202,8 @@ def gelaende():
 # ------------------------------------------------------------------ Weltspeicher
 W = {}            # (x, y, z) -> block
 BE = []           # Schilder
+BAUTEIL = set()   # Positionen aus setze() und Pfahlwand, fuer die Kollisionspruefung
+KOLL = []         # (x, y, z), an denen ein Bauwerk ein frueheres ueberschreibt
 OCC = set()       # belegte Spalten (x, z)
 SM = None         # Smod
 BACH = None       # (Wasserspiegel, Uferbreite, Pegel) des Bachs
@@ -213,8 +228,14 @@ def setze(v, wx, wz, y0, fundament=True):
                 if (wx + x, yy, wz + y) not in W: setb(wx + x, yy, wz + y, 'cobblestone', False)
             for yy in range(y0 + 1, g + 1):
                 setb(wx + x, yy, wz + y, 'air', False)
+    neu = set()
     for (x, y, z), b in v.b.items():
-        setb(wx + x, y0 + 1 + z, wz + y, b)
+        p = (wx + x, y0 + 1 + z, wz + y)
+        if b != 'air':
+            if p in BAUTEIL and W.get(p, 'air') not in ('air', b) and p[1] > boden(p[0], p[2]): KOLL.append(p)
+            neu.add(p)
+        setb(*p, b)
+    BAUTEIL.update(neu)
     for (x, y, z, zl) in v.be:
         BE.append((wx + x, y0 + 1 + z, wz + y, zl))
 
@@ -270,10 +291,10 @@ def meduseld():
     for xe in (L0, L1):
         BR.giebelzier(v, xe, 0, top, n=4, gold=True)
     # Tuer, Gold am Sturz, Laternen
-    for y, hinge in ((-1, 'left'), (0, 'right')):
+    for y, hinge in ((-1, 'left'), (0, 'right'), (1, 'left')):     # dreifaches Tor genau in der Mitte der Giebelseite (y = 0)
         v.tuer(L1, y, 0, 'east', 'dark_oak', hinge)
-        v.set(L1, y, 2, 'gold_block' if False else 'dark_oak_planks')
-    v.set(L1, -2, 2, 'gold_block'); v.set(L1, 1, 2, 'gold_block')
+        v.set(L1, y, 2, 'dark_oak_planks')
+    v.set(L1, -2, 2, 'gold_block'); v.set(L1, 2, 2, 'gold_block')
     for y in (-3, 3): v.set(L1 + 1, y, 3, 'lantern[hanging=false]') if False else None
     # Vorbau
     for y in (-4, 4):
@@ -320,6 +341,7 @@ def meduseld():
     for k in range(0, 10):
         xb = L0 + 3 + 4 * k
         if xb > L1 - 3: break
+        if any(abs(xb - xc_) <= 2 for xc_ in (-14, -3, 8)): continue          # Fluegeldurchgaenge freihalten
         v.set(xb, Y0 + 1, 3, 'green_wall_banner[facing=south]'); v.set(xb, Y1 - 1, 3, 'green_wall_banner[facing=north]')
         v.set(xb, Y0 + 1, 2, 'yellow_wall_banner[facing=south]') if False else None
     for y in (-7, 7):
@@ -333,6 +355,38 @@ def meduseld():
             v.set(x, y, 0, 'red_bed[facing=east,part=foot]' if False else 'red_carpet')
     for yb in (-6, 6):
         v.set(L0 + 2, yb, 0, 'white_wool'); v.set(L0 + 2, yb, 1, 'red_carpet')
+    # Seitenfluegel (je drei links und rechts, wie im Film): quer gestellte Giebelhaeuser an der Halle
+    for sg in (-1, 1):
+        for xc in (-14, -3, 8):
+            yw = sg * 15
+            for x in range(xc - 3, xc + 4):
+                for y in range(1, 9):
+                    v.set(x, sg * (8 + y), -1, v.r.choice(pl))
+            for x in range(xc - 2, xc + 3):
+                for z in range(0, 5): v.set(x, sg * 9, z, 'air')              # Durchgang von der Halle
+            for x in range(xc - 2, xc + 3):
+                for y in range(10, 15):
+                    v.set(x, sg * y, -1, 'spruce_planks')
+                    for z in range(0, 5): v.set(x, sg * y, z, 'air')
+                    v.set(x, sg * y, 0, 'red_carpet') if x == xc else None
+            for z in range(0, 5):
+                for y in range(10, 16):
+                    for x in (xc - 3, xc + 3):
+                        v.set(x, sg * y, z, v.r.choice(wm) if z >= 2 else v.r.choice(['stone_bricks', 'cobblestone', 'mossy_stone_bricks']))
+                for x in range(xc - 3, xc + 4):
+                    v.set(x, yw, z, v.r.choice(wm) if z >= 2 else v.r.choice(['stone_bricks', 'cobblestone', 'mossy_stone_bricks']))
+            for (x, y) in ((xc - 3, yw), (xc + 3, yw)):
+                for z in range(0, 5): v.set(x, y, z, 'dark_oak_log[axis=y]')
+            for z in range(0, 5):
+                v.set(xc, yw, z, 'air') if False else None
+            v.set(xc, yw, 2, 'glass_pane'); v.set(xc, yw, 3, 'glass_pane')
+            v.set(xc - 1, yw, 2, 'gold_block'); v.set(xc + 1, yw, 2, 'gold_block')
+            ylo, yhi = min(sg * 11, sg * 15), max(sg * 11, sg * 15)
+            BR.dach(v, xc - 3, ylo, xc + 3, yhi, 5, 'reet', ov=1, gov=1, first='y')
+            BR.giebel_wand(v, xc - 3, yw, xc + 3, yw, 5, 'spruce_planks', 1, first='y')
+            v.set(xc, yw, 5, 'dark_oak_planks'); v.set(xc, yw, 6, 'gold_block')
+            v.set(xc - 2, sg * 14, 0, 'barrel[facing=up]'); v.set(xc - 2, sg * 14, 1, 'lantern[hanging=false]')
+            v.set(xc + 2, sg * 14, 0, 'chest[facing=%s]' % ('south' if sg < 0 else 'north'))
     # Dachreiter (kleiner Laternenaufsatz) auf dem First, wie im Film
     xm = (L0 + L1) // 2
     for yy in (-1, 0, 1):
@@ -390,7 +444,7 @@ def palisade(torb=4):
         for k in range(1, hh + 1):
             setb(x, g + k, z, art)
         t = r.random()
-        if t < .4: setb(x, g + hh + 1, z, 'spruce_fence')
+        if t < .4: setb(x, g + hh + 1, z, 'spruce_fence'); SPITZEN.add((x, g + hh + 1, z))
         elif t < .55: setb(x, g + hh + 1, z, 'spruce_slab[type=bottom]')
         # Querbalken an der Innenflaeche
         if rp < PAL_R + 0.9:
@@ -405,7 +459,7 @@ def palisade(torb=4):
         g = boden(x, z)
         tm = max((yy for yy in range(g + 4, g + 10) if (x, yy, z) in W), default=None)
         if tm is not None:
-            setb(x, tm, z, 'spruce_fence')                    # Laterne braucht einen vollen Block oder Zaun darunter, keine Halbplatte
+            setb(x, tm, z, 'spruce_fence'); SPITZEN.add((x, tm, z))   # Laterne braucht einen vollen Block oder Zaun darunter, keine Halbplatte
             setb(x, tm + 1, z, 'lantern[hanging=false]')
     return n
 
@@ -497,16 +551,41 @@ def torhaus():
     return ug
 
 
+ZAUN = set()      # Pfosten des Gipfelzauns (werden am Ende verbunden)
+SPITZEN = set()   # Pfahlspitzen der Palisade: stehen absichtlich einzeln
+
+
+def zaun_verbinden():
+    for (x, y, z) in ZAUN:
+        if W.get((x, y, z), '').split('[')[0] != 'spruce_fence': continue
+        pr = []
+        for s, dx, dz in (('east', 1, 0), ('north', 0, -1), ('south', 0, 1), ('west', -1, 0)):
+            nb = W.get((x + dx, y, z + dz))
+            ok = nb.startswith('spruce_fence') if nb is not None else y <= boden(x + dx, z + dz)
+            pr.append('%s=%s' % (s, 'true' if ok else 'false'))
+        W[(x, y, z)] = 'spruce_fence[%s,waterlogged=false]' % ','.join(pr)
+
+
 def oberer_zaun():
     """Niedriger Holzzaun mit Pfosten am Gipfelrand, Luecken an Treppe und Wegen."""
-    r = random.Random(5)
+    zellen = []
     for (x, z, rp) in ringlinie(TOP_R, 1.3):
         u, w = x - CX, z - CZ
         if u > 0 and abs(w - rw(u)) <= 3: continue
+        zellen.append((x, z))
+    ring = set(zellen)
+    for (x, z) in sorted(ring):                              # schraege Stellen: Zwischenpfosten, sonst beruehren sich die Pfosten nur ueber Eck
+        for dx, dz in ((1, 1), (1, -1)):
+            if (x + dx, z + dz) in ring and (x + dx, z) not in ring and (x, z + dz) not in ring:
+                ring.add((x + dx, z))
+    for (x, z) in sorted(ring):
         g = boden(x, z)
-        setb(x, g + 1, z, 'spruce_fence')
-        if (x * 3 + z * 5) % 4 == 0:
-            setb(x, g + 2, z, 'spruce_fence'); setb(x, g + 3, z, 'lantern[hanging=false]') if (x + z) % 3 == 0 else None
+        nachbarn = [boden(x + dx, z + dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + dx, z + dz) in ring]
+        top = max([g] + nachbarn) + 1                        # Hoehenstufe: Pfosten hochziehen, bis er den hoeheren Nachbarn trifft
+        if (x * 3 + z * 5) % 4 == 0: top = max(top, g + 2)
+        for y in range(g + 1, top + 1):
+            setb(x, y, z, 'spruce_fence'); ZAUN.add((x, y, z))
+        if (x * 3 + z * 5) % 4 == 0 and (x + z) % 3 == 0: setb(x, top + 1, z, 'lantern[hanging=false]')
 
 
 # ------------------------------------------------------------------ Strassen
@@ -730,6 +809,7 @@ def haeuser(reserviert):
                 # Strassenstreifen (Kurve) und Brunnenplatz frei halten
                 if any(abs(zz - CZ - rw(xx - CX)) < 8 for xx in range(rect[0], rect[2] + 1, 2) for zz in (rect[1], rect[3], (rect[1] + rect[3]) // 2) if xx > CX + 15 and xx < CX + 215): STAT['strasse'] += 1; continue
                 if not platz_frei(rect, belegt): STAT['belegt'] += 1; continue
+                if any((xx, zz) in PALZ for xx in range(rect[0] - 1, rect[2] + 2) for zz in range(rect[1] - 1, rect[3] + 2)): STAT["palisade"] += 1; continue
                 g = boden(px, pz)
                 tolg = 2 if name in ('stall', 'stall3', 'koppel') else 0
                 if any(abs(boden(ex, ez) - g) > tolg for ex in (rect[0], rect[2]) for ez in (rect[1], rect[3])): STAT['flach'] += 1; continue
@@ -775,7 +855,7 @@ def baeume(belegt):
         if not platz_frei(rect, belegt): continue
         g = boden(px, pz)
         if any(boden(ex, ez) != g for ex in (rect[0], rect[2]) for ez in (rect[1], rect[3])): continue
-        if any((x_, z_) in OCC for x_ in range(rect[0], rect[2] + 1, 2) for z_ in range(rect[1], rect[3] + 1, 2)): continue
+        if any((x_, z_) in OCC for x_ in range(rect[0], rect[2] + 1) for z_ in range(rect[1], rect[3] + 1)): continue
         belegt.append(rect)
         setze(q, px, pz, g, fundament=False)
         n += 1
@@ -795,7 +875,7 @@ def baeume(belegt):
         if not platz_frei(rect, belegt): continue
         gg = boden(px, pz)
         if any(boden(ex, ez) != gg for ex in (rect[0], rect[2]) for ez in (rect[1], rect[3])): continue     # Baum nur auf ebenem Boden, sonst schweben Wurzeln
-        if any((x_, z_) in OCC for x_ in range(rect[0], rect[2] + 1, 2) for z_ in range(rect[1], rect[3] + 1, 2)): continue
+        if any((x_, z_) in OCC for x_ in range(rect[0] - 1, rect[2] + 2) for z_ in range(rect[1] - 1, rect[3] + 2)): continue
         belegt.append(rect)
         setze(q, px, pz, boden(px, pz), fundament=False); m += 1
     print('Baeume', n, 'am Bach', m)
@@ -856,10 +936,24 @@ def mauern():
 def gipfel(sm_hall):
     r = random.Random(9)
     # zwei Brunnen auf dem Gipfel, Fahnenmasten mit gruenen Wimpeln, Bank und Futtertrog vor der Halle
-    for (dx, dz, sd) in ((9, -16, 3), (9, 16, 4)):
-        x, z = CX + dx, CZ + dz
+    rects = []
+    for sd, sg in ((3, -1), (4, 1)):
+        gefunden = None
+        for dz in (24, 26, 28, 30, 22, 32, 34):
+            for dx in (-8, -2, 6, 14, -14, 22):
+                x, z = CX + dx, CZ + sg * dz
+                g = boden(x, z)
+                if any(abs(boden(x + i, z + j) - g) > 1 for i in (-5, 0, 5) for j in (-5, 0, 5)): continue
+                if any((x + i, z + j) in OCC or (x + i, z + j) in W for i in range(-6, 7) for j in range(-6, 7)): continue
+                if rprime(x - CX, z - CZ)[0] > 30: continue
+                gefunden = (x, z); break
+            if gefunden: break
+        if not gefunden: print('Brunnen: kein Platz'); continue
+        x, z = gefunden
         v = BR.brunnen(sd)
         setze(v, x, z, boden(x, z))
+        rects.append((x - 6, z - 6, x + 6, z + 6))
+        print('Brunnen bei u %d w %d' % (x - CX, z - CZ))
     for (dx, dz) in ((27, -10), (27, 10), (-28, 0)):
         x, z = CX + dx, CZ + dz
         g = boden(x, z)
@@ -867,6 +961,7 @@ def gipfel(sm_hall):
         for k, (a, b) in enumerate(((1, 9), (2, 9), (3, 9), (1, 8), (2, 8), (1, 7))):
             setb(x + a, g + b, z, 'green_wool' if (a + b) % 3 else 'white_wool')
         setb(x, g, z, 'cobblestone')
+    return rects
 
 
 # ------------------------------------------------------------------ Pruefung auf schwebende Teile
@@ -921,9 +1016,11 @@ def schwebend():
             n = (x + d[0], y + d[1], z + d[2])
             if n in struct and n not in seen: seen.add(n); q.append(n)
     lose = struct - seen
+    global _LOSE
+    _LOSE = {p: W[p] for p in lose}
     for p in lose: W.pop(p, None)
     print('Verbindungspruefung: %d schwebende Bloecke entfernt' % len(lose))
-    for p in sorted(lose)[:15]: print('    ', p)
+    for p in sorted(lose)[:15]: print('    ', p, W.get(p) if p in W else _LOSE.get(p))
     return len(lose)
 
 
@@ -952,7 +1049,7 @@ def main(out):
     rr = random.Random(5)
     setze(v, hx, hz, y0, fundament=False)
     for x in range(L0 - 3, L1 + 5):
-        for y in range(Y0 - 3, Y1 + 4):
+        for y in range(Y0 - 8, Y1 + 9):
             gg = boden(hx + x, hz + y)
             for yy in range(min(gg, y0 - P) + 1, y0):
                 setb(hx + x, yy, hz + y, rr.choice(pm), False)
@@ -966,16 +1063,27 @@ def main(out):
         for k in range(3):
             for yy in range(gH, y0 - k + 1): setb(hx + L1 + 5 + k, yy, hz + y, 'stone_bricks', False)
             setb(hx + L1 + 5 + k, y0 - k + 1, hz + y, 'stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]')
-    res = [(hx + L0 - 4, hz + Y0 - 4, hx + L1 + 8, hz + Y1 + 4)]
+    res = [(hx + L0 - 4, hz + Y0 - 9, hx + L1 + 9, hz + Y1 + 9)]
     print('Meduseld bei', hx, hz, 'Y', gH, 'Podest', y0, flush=True)
-    gipfel(None)
+    res += gipfel(None)
     n = palisade(); ug = torhaus(); oberer_zaun(); nl = wehrgang(); print('Leitern', nl)
+    global PALZ
+    BAUTEIL.update(p for p, b in W.items() if b != 'air')
+    PALZ = set(OCC)                       # Pfahlwand, Tor, Wehrgang: Haeuser halten 4 Bloecke Abstand
     print('Palisade', n, 'Pfosten, Tor bei u', ug, flush=True)
     gesetzt, belegt = haeuser(res)
     print('Haeuser', len(gesetzt), dict(STAT), flush=True)
     mauern(); bruecke(); strasse(); ringwege(); baeume(belegt); bewuchs()
+    for p in [p for p, b in W.items() if b.startswith('lantern')]:            # keine Laterne im Laub
+        if any('leaves' in W.get((p[0] + dx, p[1] + dy, p[2] + dz), '') for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0))):
+            W[p] = 'air'; print('Laterne im Laub entfernt', p)
+    for (x, y, z) in [p for p, b in W.items() if b.startswith('lantern')]:    # auch Zufallsbuesche des Gelaendes nicht an Laternen
+        for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0)):
+            p = (x + dx, y + dy, z + dz)
+            if p not in W and p[1] > boden(p[0], p[2]): W[p] = 'air'
     validiere()
     schwebend()
+    zaun_verbinden()
     print('Bloecke', len(W), flush=True)
     ec = in_buckets()
     os.makedirs(os.path.join(out, 'region'), exist_ok=True)
@@ -1018,7 +1126,7 @@ def main(out):
         E.write_region(p, chunks)
         print('r.%d.%d.mca %.1f MB, %.0f s' % (rx, rz, os.path.getsize(p) / 1e6, time.time() - t1), flush=True)
     json.dump({'bloecke': E.NAMES, 'biome': E.BIOMES}, open(os.path.join(out, 'paletten.json'), 'w'), indent=1)
-    info = dict(mitte=(CX, CZ), meduseld=(hx, gH, hz), tor_u=ug, haeuser=gesetzt, huegelhoehe=int(SM[WIN, WIN]))
+    info = dict(mitte=(CX, CZ), meduseld=(hx, gH, hz), tor_u=ug, haeuser=gesetzt, kollisionen=KOLL, pfahlspitzen=sorted(p for p in SPITZEN if W.get(p) == 'spruce_fence'), huegelhoehe=int(SM[WIN, WIN]))
     json.dump(info, open(os.path.join(out, 'edoras_info.json'), 'w'), indent=1)
     np.save(os.path.join(out, 'smod.npy'), SM)
     print('fertig %.0f s' % (time.time() - t0))

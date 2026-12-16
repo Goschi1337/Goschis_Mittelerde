@@ -40,6 +40,7 @@ def wgt(r, liste):
 def dach(v, x0, y0, x1, y1, z, art, ov=1, gov=1, first='x'):
     """Treppendach (Firstrichtung x oder y) ueber dem Rechteck. Gibt (Firsthoehe z) zurueck."""
     r = v.r
+    if art == 'soden': art = 'reet'          # Moosbloecke als Dach waren falsch (Nutzer 15.12.2026)
     pal = DAECHER[art]
     if first == 'x':
         a0, a1, b0, b1 = y0 - ov, y1 + ov, x0 - gov, x1 + gov
@@ -152,23 +153,31 @@ def tuer_vorbau(v, tx, y1, h_wand, art, bank=True):
 SCHORN = ['stone_bricks', 'stone_bricks', 'cobblestone', 'andesite', 'mossy_stone_bricks', 'stone_bricks', 'cracked_stone_bricks']
 
 
-def schornstein(v, x, y, z0, zc, rich=-1):
-    """Schornstein an der Giebelwand in Kreuzform: ein Zugblock in der Mitte, je ein Block an drei Seiten (die vierte Seite ist die Hauswand),
-    insgesamt 3 Bloecke breit. Unten sitzt das Herdfeuer im Zug, zum Hausinneren oeffnet sich die Wand zu einer Feuerstelle (2 Bloecke hoch).
-    Der Zug bleibt bis ueber das Dach frei, der Rauch steigt aus der offenen Mitte auf. zc = oberste Steinlage, darueber ein Kranz aus Halbplatten.
-    x: Zugzelle neben der Wand, rich=-1 Schornstein westlich des Hauses, +1 oestlich."""
+_KAMIN_N = [0]
+
+
+def schornstein(v, x, y, z0, zc, rich=-1, feuer=None):
+    """Schornstein in Kreuzform mit vier Seiten: Mitte = Feuerzelle, je ein Block auf allen vier Seiten (auch an der Hauswand, dort durch die Wand
+    bis ueber das Dach). Nur jeder dritte Schornstein hat oben ein Lagerfeuer (sonst zu viel Rauch), die anderen sind oben offen.
+    Darunter ist die Mitte voll gemauert, der Schornstein ist auf ganzer Hoehe gleich dick.
+    x: Mittelzelle, rich = Richtung weg von der Hauswand. zc = Hoehe der Feuerzelle, die Arme enden eine Lage hoeher."""
     r = v.r if getattr(v, 'r', None) else random.Random(x * 7 + y)
-    arme = [(x + rich, y), (x, y - 1), (x, y + 1)]
+    if feuer is None:
+        _KAMIN_N[0] += 1
+        feuer = _KAMIN_N[0] % 3 == 0
+    arme = [(x + rich, y), (x - rich, y), (x, y - 1), (x, y + 1)]
     for (ax, ay) in arme:
-        for z in range(z0 - 1, zc + 1):
+        for z in range(z0 - 1, zc + 2):
             v.set(ax, ay, z, 'cobblestone' if z < z0 + 2 else r.choice(SCHORN))
-        v.set(ax, ay, zc + 1, 'stone_brick_slab[type=bottom]')
-    v.set(x, y, z0 - 1, 'cobblestone')
-    v.set(x, y, z0, 'campfire[lit=true,signal_fire=false]')
-    for z in range(z0 + 1, zc + 2): v.set(x, y, z, 'air')
-    v.set(x - rich, y, z0, 'air'); v.set(x - rich, y, z0 + 1, 'air')          # Feuerstelle zum Hausinneren
-    v.set(x - rich, y, z0 - 1, 'cobblestone')
-    for dy in (-1, 1): v.set(x - rich, y + dy, z0, 'stone_bricks')            # Wangen der Feuerstelle
+    for z in range(z0 - 1, zc - 1):
+        v.set(x, y, z, 'cobblestone' if z < z0 + 2 else r.choice(SCHORN))
+    if feuer:
+        v.set(x, y, zc - 1, 'hay_block[axis=y]')
+        v.set(x, y, zc, 'campfire[lit=true,signal_fire=true]')
+    else:
+        v.set(x, y, zc - 1, 'stone_bricks')
+        v.set(x, y, zc, 'air')
+    return feuer
 
 
 def giebelzier(v, x, y, top, n=2, gold=False):
@@ -407,17 +416,9 @@ def schmiede(seed):
     for x in range(x0 + 4, x1 - 2): v.set(x, y0, 2, 'iron_bars') if x % 2 else None
     top = dach(v, x0, y0, x1, y1, h, 'schindel_dunkel', ov=1, gov=1, first='x')
     giebel_wand(v, x0, y0, x1, y1, h, 'dark_oak_planks', 1)
-    # Schornstein ueber der Esse: 3x3-Schacht, in der Mitte ein freier Zug, den der Rauch des Herdfeuers nimmt
-    for z in range(4, top + 2):
-        for dx in (1, 2, 3):
-            for dy in (1, 2, 3):
-                if (dx, dy) == (2, 2): v.set(x0 + 2, y0 + 2, z, 'air'); continue
-                v.set(x0 + dx, y0 + dy, z, r.choice(SCHORN))
-    for dx in (1, 2, 3):
-        for dy in (1, 2, 3):
-            if (dx, dy) != (2, 2):
-                v.set(x0 + dx, y0 + dy, top + 2, 'stone_bricks'); v.set(x0 + dx, y0 + dy, top + 3, 'stone_brick_slab[type=bottom]')
-    v.set(x0 + 2, y0 + 2, top + 2, 'air'); v.set(x0 + 2, y0 + 2, top + 3, 'air')
+    # Schornstein ueber der Esse: Kreuzform mit vier Seiten, oben immer Feuer (Schmiedefeuer), Esse darunter voll gemauert
+    for z in range(3, 5): v.set(x0 + 2, y0 + 2, z, 'bricks')
+    schornstein(v, x0 + 2, y0 + 2, 3, top + 1, feuer=True)
     for k in range(3): v.set(x1 - 2 + 0, y1 + 1 + k, 0, 'iron_bars') if False else None
     v.set(x1 + 1, y1 - 2, 0, 'barrel[facing=up]'); v.set(x1 + 1, y1 - 3, 0, 'stone_brick_wall')
     v.verbinde()
@@ -499,7 +500,7 @@ def lampe_vox(arm='east', seed=0):
     dx, dy = {'east': (1, 0), 'west': (-1, 0), 'north': (0, -1), 'south': (0, 1)}[arm]
     v.set(0, 0, -1, 'cobblestone')
     wall = r.choice(['cobblestone_wall', 'mossy_cobblestone_wall', 'stone_brick_wall'])
-    if r.random() < 0.5:
+    if True:                                   # nur eine Variante (Nutzerwunsch): Pfosten mit Zaunarm und haengender Laterne
         hoch = r.choice([4, 5])
         v.set(0, 0, 0, wall)
         for z in range(1, hoch): v.set(0, 0, z, r.choice(['stripped_spruce_log[axis=y]', 'stripped_spruce_log[axis=y]', 'spruce_log[axis=y]']))

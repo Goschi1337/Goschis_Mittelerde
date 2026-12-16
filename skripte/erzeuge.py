@@ -329,7 +329,6 @@ def _bodenpflanzen_pruefen(ids):
             base = nm.split('[')[0].replace('minecraft:', '')
             if base in _GP: gp[i] = True; ok[i] = True
             if base in _SOIL: ok[i] = True
-        for i in FLOW: ok[i] = True
         _GPM.update(k=key, gp=gp, ok=ok)
     gp = _GPM['gp']; ok = _GPM['ok']
     for _ in range(2):
@@ -392,15 +391,15 @@ def region_arrays(rx, rz):
     drr = ndi.map_coordinates(DRR, [pz, px], order=1, mode='nearest')
     drl = ndi.map_coordinates(DRL, [pz, px], order=1, mode='nearest')
     db = np.minimum(np.maximum(drr * BPP - (6.0 + 15.0 * swv), 0.0), drl * BPP)      # Abstand zum Ufer, nicht zur Flussmitte
-    cap = wlv + 2.0 + 0.5 * db
+    cap = wlv + 0.5 + 0.5 * db
     wgt = 1.0 - np.clip((db - 90.0) / 110.0, 0, 1)
     S = np.where(inl, S - wgt * np.maximum(S - cap, 0.0), S)
     S = np.floor(S + 0.5).astype(np.int32)
     lvl = np.rint(wlv).astype(np.int32)
     # Fluesse und Baeche: Rinne mit sanften Ufern
     bank_r = np.clip((fr - tb) / (tc - tb), 0, 1); bank_b = np.clip((fb - 0.2) / 0.28, 0, 1)
-    tgt_r = lvl + 2.0 - bank_r * 4.0
-    tgt_b = lvl + 1.2 - bank_b * 2.2
+    tgt_r = lvl + 0.0 - bank_r * 2.0
+    tgt_b = lvl + 0.0 - bank_b * 1.5
     riv = (fr > tb) & inl; bch = (fb > 0.2) & inl
     S = np.where(riv, np.minimum(S, np.rint(np.where(fr >= tc, lvl - 2, tgt_r)).astype(np.int32)), S)
     S = np.where(bch, np.minimum(S, np.rint(np.where(fb >= 0.48, lvl - 1, tgt_b)).astype(np.int32)), S)
@@ -409,13 +408,13 @@ def region_arrays(rx, rz):
     depth = 1 + np.clip(lkd * BPP * 0.12, 0, 6)
     S = np.where(lake, np.minimum(S, np.rint(lvl - depth).astype(np.int32)), S)
     # kleiner Damm: Uferzellen knapp unter dem Pegel auf Pegelhoehe heben (hoechstens 3 Bloecke)
-    dam = inl & ~lake & (drl * BPP < 40) & (S < lvl + 1) & (S >= lvl - 3) & (drl * BPP > 0)
-    S = np.where(dam, lvl + 1, S)
+    dam = inl & ~lake & (drl * BPP < 40) & (S < lvl) & (S >= lvl - 3) & (drl * BPP > 0)
+    S = np.where(dam, lvl, S)
     # Ausserhalb des Wassers nie unter dem Pegel: sonst entstehen eckige Wasserbecken
     wet = riv | bch | lake
     # Talform: vom tatsaechlichen Wasserrand aus steigt das Land hoechstens mit 0,6 Bloecken je Block (keine Steilufer)
     wd2, wi2 = ndi.distance_transform_edt(~wet, return_indices=True)
-    cap2 = lvl[wi2[0], wi2[1]] + 2.0 + 0.6 * wd2
+    cap2 = lvl[wi2[0], wi2[1]] - 0.2 + 0.5 * wd2
     wg2 = 1.0 - np.clip((wd2 - 90.0) / 110.0, 0, 1)
     S = np.where(inl & ~wet & wet.any(), np.floor(S - wg2 * np.maximum(S - cap2, 0.0) + 0.5).astype(np.int32), S)
     # Wasseroberflaeche: stetiger Pegel e; der oberste Block wird als fliessendes Wasser (Stufe 1 bis 7) geschrieben,
@@ -441,7 +440,7 @@ def region_arrays(rx, rz):
     wat = (wlr > -900) & (wlr != SEA)
     wdist, widx = ndi.distance_transform_edt(~wat, return_indices=True)
     wnear = wlr[widx[0], widx[1]]
-    dike = np.ceil(wnear + 1 - 0.6 * wdist).astype(np.int32)
+    dike = np.ceil(wnear - 0.6 * wdist + 0.2).astype(np.int32)
     dk = wat.any() & ~wat & inl & (wdist <= 18) & (S < dike) & (S >= wnear - 10)
     S = np.where(dk, dike, S)
     # Bleibt das Ufergelaende mehr als 6 Bloecke unter dem Pegel (Klippe), faellt dort das Wasser als Wasserfall hinunter
@@ -476,6 +475,14 @@ def stamp(ids, T, tx, tz, s, X0, Z0):
     cur = ids[yy, dz, dx]
     free = (cur == AIR) | PLANTM[cur]
     ids[yy[free], dz[free], dx[free]] = b[free]
+
+def stammfuss_ok(A, T, tx, tz, ox, oz):
+    """Alle untersten Stammbloecke (auch schiefe und dicke Staemme) stehen auf Erde und 4 Bloecke vom Wasser weg."""
+    m = (T[2] == 0) & np.array([('_log' in NAMES[i] or '_wood' in NAMES[i]) for i in T[3]], bool)
+    ax = tx + T[0][m] - ox; az = tz + T[1][m] - oz
+    h, w = A['soil'].shape
+    k = (ax >= 0) & (ax < w) & (az >= 0) & (az < h)
+    return bool(A['soil'][az[k], ax[k]].all() and (A['wdist'][az[k], ax[k]] >= 4).all())
 
 def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
     X0 = (rx * 32 + cx) * 16; Z0 = (rz * 32 + cz) * 16
@@ -534,7 +541,9 @@ def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
             if wn_ > -900 and abs(s_ - wn_) <= 4 and sp in ('oak', 'beech', 'birch', 'ancient') and H01(t_x, t_z, 45) < 0.45: sp = 'willow'
             elif H01(t_x, t_z, 46) < (0.06 if c_ == 18 else 0.025) and sp not in ('palm', 'cypress'): sp = 'dead'
             vs = TEMPL[sp]
-            stamp(ids, vs[int(H01(t_x, t_z, 44) * len(vs))], t_x, t_z, s_, X0, Z0)
+            T_ = vs[int(H01(t_x, t_z, 44) * len(vs))]
+            if not stammfuss_ok(A, T_, t_x, t_z, ox, oz): continue
+            stamp(ids, T_, t_x, t_z, s_, X0, Z0)
             if X0 <= t_x < X0 + 16 and Z0 <= t_z < Z0 + 16: ids[s_ - MIN_Y, t_z - Z0, t_x - X0] = DIRT
     # Mallorn (grosse Kronen, Raster 18x18)
     tx, tz = anchors(X0, Z0, 18, 11, 51)

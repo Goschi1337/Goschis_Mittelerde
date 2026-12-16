@@ -1,6 +1,6 @@
 # Goschis Mittelerde: Projektanleitung für Claude
 
-Stand: 15.12.2026. Dieses Dokument enthält alles, was eine neue Sitzung braucht, um ohne Rückfragen weiterzuarbeiten.
+Stand: 16.12.2026. Vor einem neuen Bauwerk zuerst den letzten Abschnitt „Leitfaden für das nächste Bauwerk“ lesen. Dieses Dokument enthält alles, was eine neue Sitzung braucht, um ohne Rückfragen weiterzuarbeiten.
 
 ## 1. Ziel
 
@@ -189,8 +189,7 @@ Blockentities:
 - Truhen, Fässer, Öfen, Betten, Banner, Glocken, Lektoren, Bienenstöcke, Lagerfeuer und Schilder brauchen einen Blockentity-Eintrag (`_be_typ` in `erzeuge.py`). Alte Testwelten (Elementgarten, Baumgarten, Test6 bis 8) vor dem 15.12.2026 haben ihn nicht und müssen neu erzeugt werden.
 
 Schornsteine und Feuer:
-- Schornstein (`schornstein` in `bauten_rohan.py`): Kreuzform. Ein Zugblock in der Mitte, je ein Stein auf drei Seiten (die vierte ist die Hauswand), insgesamt 3 Blöcke breit, auf voller Höhe gleich dick (nicht unten dünn, oben dick). Unten sitzt ein echtes Lagerfeuer im Zug, die Hauswand ist dort 2 Blöcke hoch zur Feuerstelle geöffnet (Wangen aus Steinziegeln, Herdplatte). Der Zug ist bis über die Krone frei, oben Kranz aus Halbplatten auf den Armen. Es gibt kein zweites Feuer im Haus. Bei der Schmiede nimmt der Rauch den freien Zug über dem Herd.
-- Der Nutzer baut seine eigene Vorlage für den Kamin im Spiel und zeigt sie. Dann dieser Vorlage folgen.
+- Schornstein (`schornstein` in `bauten_rohan.py`, gültige Fassung seit Edoras11/12): Kreuzform mit einem Block in der Mitte und je einem auf allen vier Seiten, alle vier Seiten gleich hoch. Nur jeder dritte hat oben in der Mitte ein Lagerfeuer (Zähler `_KAMIN_N`), sonst ist die Mitte oben offen. Die Schmiede hat denselben Schornstein, immer mit Feuer. Kein zweites Feuer im Haus. Die ältere Fassung (drei Seiten, Feuer unten) war falsch.
 - Meduseld (Haupthaus): steht auf einem 3 Blöcke hohen Steinpodest mit Freitreppe nach Osten, Vorbau mit Bögen, Dachreiter auf dem First, Giebel-Y mit Gold. Referenzbilder: Filmszene und Modelle vom 15.12.2026, nur Stil, nicht 1:1.
 
 ## 12. Änderungsprotokoll Edoras 5 bis 9 (15.12.2026)
@@ -220,6 +219,22 @@ Zurückgenommen oder berichtigt (nicht wiederholen):
 - Laternenvarianten mit Falltür, nicht verbundenen Zäunen und Laternen in Mauern: auf zwei Varianten reduziert, `verbinde()` wird aufgerufen.
 - Meduseld: Steinsockel war zuvor nur flach, jetzt Podest. Dachreiter-Laterne stand auf einer Halbplatte und wurde als schwebend entfernt, jetzt auf Vollblock.
 
+Edoras 10 (15.12.2026, abends):
+- Schornstein korrigiert, endgültig: Der Nutzer wollte einen Block in der Mitte und je einen Block auf allen vier Seiten, das Lagerfeuer OBEN in der Mitte (Rauch sichtbar). Edoras 9 hatte nur drei Seiten und das Feuer unten, beides falsch. Jetzt: Mitte voll gemauert, Heuballen darunter, Feuer oben (`signal_fire=true`), vier Arme eine Lage höher. Kein Feuer im Haus.
+- Soden-Dächer aus Moosblöcken gestrichen (`dach`: `soden` wird `reet`).
+- Laternen: nur eine Variante (Pfosten, Zaunarm, hängende Laterne). Der Nutzer will an Wegen immer dieselbe.
+- Laternen in Bäumen: Baumplatzierung prüft jetzt jede Zelle der Fläche (vorher jede zweite).
+- Meduseld: Tor in der Mitte (drei Türen auf y = -1, 0, 1), sechs Seitenflügel mit Quergiebeln (je drei links und rechts), Banner nicht mehr in den Durchgängen, Podest größer.
+- Wasser: Uferhöhe höchstens 1 Block über dem Pegel (`cap`, `cap2`, `tgt_r`, `tgt_b` in `erzeuge.py`), vorher 2. Ändert auch die Testregion Mindolluin gegenüber Test5.
+
+Edoras 11 (15.12.2026, spät):
+- Wasser: Land am Gewässerrand bündig zum Wasserspiegel (`cap`, `cap2`, `tgt_r`, `tgt_b`, `dam`, `dike` in `erzeuge.py`). Edoras 10 hatte noch Ufer 1 bis 2 Blöcke über dem Wasser, weil `cap2` bei Abstand 1 auf Pegel + 1,6 stand.
+- Brunnen: Standort wird gesucht (flach, frei von Blöcken), nicht fest. Der feste Ort lag im Seitenflügel des Meduseld. Die Halle samt Flügeln und Podest ist für Häuser gesperrt.
+- Häuser nie in die Pfahlwand: `PALZ` (Belegung nach Palisade, Tor, Wehrgang) wird bei der Hausplatzierung geprüft. Folge: 51 statt 62 Gebäude, im Ring 3 fehlen 11 (Ställe, Koppeln, Katen, Speicher). Versuche, die Pfahlwand auf Radius 120 oder 124 zu schieben, erzeugten schwebende Wehrgangbretter (39 und 170 Blöcke) und wurden zurückgenommen. Ringgrenzen verschoben (83 bis 97, 100 bis 114): zu viel Hang, noch weniger Häuser, zurückgenommen.
+- Schornstein: nur jeder dritte oben mit Feuer (Zähler `_KAMIN_N`), sonst oben offen. Schmiede: gleicher Kreuz-Schornstein, immer mit Feuer. Der alte 3x3-Schacht der Schmiede war der noch falsche Schornstein mit der Kerbe.
+- Edoras 12: Prüfung aller 40 Schornsteine per Skript (Suche nach Kreuzform in den gesetzten Blöcken): 23 Langhäuser, 14 Katen, 1 Wirtshaus, 2 Schmieden, alle mit vier gleich hohen Seiten und oben offener Mitte, 14 mit Feuer, 0 Fehler. Laternen mit Laubkontakt werden nach dem Baumsetzen entfernt (eine gefunden).
+- Offen: die 11 fehlenden Gebäude an anderer Stelle unterbringen (zum Beispiel außerhalb der Pfahlwand als Gehöfte).
+
 Offen:
 - Spielprüfung von Edoras 9 steht aus. Nichts davon im Spiel bestätigt.
 - Kamin nach Vorlage des Nutzers (er baut ihn selbst und zeigt ihn). Seitliche Giebelflügel des Meduseld (wie im Film) fehlen noch.
@@ -230,3 +245,119 @@ Arbeitsweise:
 - Jedes Bauwerk einzeln und sehr detailliert bauen, viel Blockvariation, keine glatten Flächen.
 - Kritische Rückmeldung des Nutzers ist sachlich gemeint. Wenn dieselben Fehler wiederkehren, ist der Fehler die fehlende Prüfung. Nach jedem Bau Querschnitt, Verbindungsprüfung und Rücklesen ausführen.
 - Lange Chats vergessen Regeln. Neue Welten und Orte in neuen Chats beginnen, diese Datei und `INDEX.md` zuerst lesen.
+
+## Edoras 13 (16.12.2026): Snowbourn
+
+- Spielprüfung Edoras12: Bachwasser zu tief, Wasserwände an der Mündung. Vorgabe des Nutzers: Wasser auf Höhe des obersten Sandblocks.
+- Regel: Uferrand (2 Blöcke) = oberster Wasserblock, Bach nur aus Quellblöcken, Bachpegel nie unter dem Fluss an der Mündung, vorhandenes Flusswasser nicht überschreiben (`gelaende()` in `ort_edoras.py`).
+- Testwelt `ergebnisse/Mittelerde-Edoras13/`, Spielprüfung offen. Zwei Stufen von je 1 Block im Bach.
+
+- Edoras14: In Edoras13 trennte eine Sandsperre Bach und Fluss. Ursache: `wl` der Region ist auch auf trockenen Uferzellen gesetzt. Echtes Wasser nur bei `wl > S`. Nach jedem Bau prüfen, dass Bach und Fluss eine zusammenhängende Wasserfläche sind.
+
+## Leitfaden für das nächste Bauwerk (Stand 16.12.2026)
+
+Edoras gilt für den Nutzer vorerst als fertig (letzte Testwelt: `ergebnisse/Mittelerde-Edoras15/`). Die braunen Pilzblöcke an Bäumen sind gewollt (`baumpilz` in `elemente.py`) und dürfen bleiben.
+
+### Vorgehen
+1. Ein Ort pro Chat. `ort_edoras.py` als Vorlage nehmen: `gelaende()` (Gelände und Gewässer im Fenster `CX`, `CZ`, `WIN`), Bauwerke, Wege, Bäume, `validiere()`, `schwebend()`, Regionen schreiben. Danach `welt_anlegen.py` und eine `INDEX.md` mit Teleportbefehlen.
+2. Vor dem Bauen Kanon und Referenz prüfen. Jede Testwelt bekommt einen neuen Ordnernamen.
+3. In einer frischen Umgebung fehlen `out/` und `biom/*.npy`. In `skripte/` in dieser Reihenfolge erzeugen (etwa 10 Minuten): `gcc -O3 -o hydro hydro.c -lm`, `erweitere_karte.py`, `hoehenmodell_v5.py`, `hoehenmodell.py`, `biome_v5.py`, `biome.py`. Alle Skripte aus `skripte/` werden gebraucht, auch `begehbar.py`.
+4. Vor Änderungen den letzten Stand unverändert nachbauen und Block für Block mit der vorhandenen Welt vergleichen. Bei Edoras12 waren es 0 Abweichungen. Danach ist jede Abweichung eine Folge der eigenen Änderung.
+
+### Gewässer
+- Die Oberkante des Wassers liegt auf der Höhe des obersten Sandblocks am Ufer (Uferrand 2 Blöcke breit).
+- Kleine Bäche nur aus Quellblöcken in ganzen Blockhöhen.
+- Ein Zufluss liegt nie tiefer als das Gewässer, in das er mündet.
+- Vorhandenes Flusswasser nicht überschreiben. Echtes Wasser nur bei `wl > S`, denn `wl` ist auch auf trockenen Uferzellen gesetzt.
+
+### Prüfungen vor jeder Lieferung (Rücklesen der `.mca`)
+- Uferzellen: Sand auf Höhe des Wassers (Ausnahme Widerlager der Brücke).
+- Bach und Fluss bilden eine zusammenhängende Wasserfläche (keine Sandsperre).
+- Keine Wasserwände (Wasserblock mit Luft daneben), außer an gewollten Stufen.
+- Draufsicht als Bild ansehen, besonders Mündungen und Fensterränder.
+- Schornsteine, schwebende Blöcke und Begehbarkeit nach den Bauregeln oben.
+- Nichts als im Spiel geprüft melden.
+
+### Offen
+- Spielprüfung von Edoras15.
+- Elf Gebäude im äußeren Ring fehlen (kein Platz), Vorschlag: Gehöfte vor der Pfahlwand.
+- Zwei Gefällestufen von je 1 Block im Snowbourn.
+
+
+## Fehlerkatalog: vor jeder Lieferung Punkt für Punkt abhaken (Stand 16.12.2026)
+
+Alle Fehler, die der Nutzer bisher gemeldet hat. Sie dürfen bei keinem neuen Bauwerk wiederkommen. Bei Widersprüchen zu älteren Abschnitten gilt dieser Katalog.
+
+„Auto“ = der Code fängt den Fehler selbst ab. „Prüfen“ = bei jedem neuen Ort selbst sicherstellen und nachmessen.
+
+### Bewuchs und Bäume
+| Fehler | Regel | Absicherung |
+|---|---|---|
+| Gras, Blumen, Farne auf Stein, Pflaster oder in der Luft | Nur auf Erde, Gras, Moos, Sand | Auto: `_bodenpflanzen_pruefen`. Lücke: Pflanzen direkt über fließendem Wasser lässt die Funktion stehen |
+| Bäume auf Stein, Sand, Kies | Nur auf Gras, Podsol, Erde | Auto nur für Zufallsbäume (`A['soil']`). Von Hand gesetzte Bäume prüfen |
+| Bäume im Wasser oder zu nah an Fluss und See | Mindestens 4 Blöcke Abstand zu jedem Gewässer | Auto nur für Zufallsbäume (`wdist`). `baeume()` prüft bei Bachbäumen den Bach, bei Ringbäumen kein Wasser: Prüfen |
+| Schwebende Wurzeln, Kronenteile, Äste | Ebener Boden, Baum flächenverbunden | Auto: `verbinde_baum`. Ebenheit in `baeume()` mitnehmen |
+| Laternen im Laub | Nach dem Baumsetzen auf Laubkontakt prüfen | Auto in `ort_edoras.py`, in neue Orte übernehmen |
+| Ranken in der Luft | Nur an einer Wand oder einem Stamm | Prüfen |
+| Kahle Fläche zwischen Ort und Landschaft | Gras, Blumen, Sträucher bis an den Ort und in ihm | Prüfen (`bewuchs()` als Vorlage) |
+
+### Schwebendes
+| Fehler | Regel | Absicherung |
+|---|---|---|
+| Lagerfeuer, Laterne, Kerze, Zaun auf Halbplatte | Darunter Vollblock | Auto bei Katalog-Elementen (`bereinige`), bei Orten Prüfen |
+| Ketten, Laternen ohne Halt | Kette braucht oben einen festen Block | Auto: `validiere` |
+| Fenster, Gitter, Banner, Kreuze, Y-Zier, Treibholz, Ruinenteile, Wehrgangbretter frei in der Luft | Jeder Block mit Flächenkontakt, keine reinen Diagonalen | Auto: `schwebend` entfernt und meldet. Die Ursache beheben, nicht nur entfernen lassen |
+| Zäune, Scheiben, Mauern unverbunden | `verbinde()` aufrufen | Prüfen |
+| Truhen, Banner, Betten, Glocken unsichtbar | Blockentity eintragen | Auto für die Typen in `_be_typ`, neue Typen dort ergänzen |
+
+### Gebäude
+| Fehler | Regel |
+|---|---|
+| Häuser oder Brunnen in Außenwand oder Haupthaus | Wand, Tor, Wehrgang und Halle für die Platzierung sperren (`PALZ`), Standort suchen statt fest setzen. Danach Überschneidungen zählen |
+| Häuser nicht betretbar (Halbplatte vor der Tür, Raum zu niedrig) | 1 × 2 Blöcke frei, Stufen höchstens 1 Block, jede Tür von beiden Seiten erreichbar (`begehbar.py`) |
+| Gebäude innen leer | Geschosse, Aufgang, Einrichtung |
+| Treppen falsch herum, L-Lücken im Dach | `facing` = Richtung des Anstiegs, Dach massiv, Querschnitt ansehen |
+| Glatte Giebel ohne Überstand | Überstand an Traufe und Giebel |
+| Alle Häuser und Dächer gleich, wenig Blockvariation | Mehrere Haustypen, Dacharten und Blockmischungen, keine Moosdächer |
+| Passende Gebäude fehlen (Ställe in Rohan) | Vorher überlegen, wovon die Bewohner leben |
+| Schornstein dünn, mit Kerbe, Feuer an falscher Stelle | Vier gleiche Seiten, Feuer oben in der Mitte, nur bei jedem dritten |
+| Laternen uneinheitlich, in Mauern oder ganz verschwunden | Eine Variante, nur auf freiem Boden, gesetzte Anzahl ausgeben |
+
+### Ortsbild
+- Nichts Eckiges: Terrassen, Mauern, Tore, Brunnen, Gärten und Äcker unregelmäßig.
+- Wege geschwungen, nicht lang und schnurgerade.
+- Orte ins Gelände einpassen, sie dürfen nicht „hineingesetzt“ aussehen.
+- Wege nie durch Gebäude, Türen oder Wasser, über Wasser eine Brücke.
+
+### Gelände und Welt
+| Fehler | Regel |
+|---|---|
+| Wasser tiefer als das Ufer | Oberster Sandblock = oberste Wasserlage |
+| Wasserwände an Mündungen, Sandsperre zwischen Gewässern | Siehe Leitfaden, Abschnitt Gewässer |
+| Zu wenig Wasser, eckige Becken, Canyonwände, Uferplateaus | Durchgehende breite Betten, sanfte Ufer, Querschnitt prüfen |
+| Land in den Wolken (Wolken bei etwa Y 192) | Höhen dagegen prüfen |
+| Harte Kante Gras zu Fels | Fleckige Übergänge |
+| Sichtbare Weltgrenze | Keine enge Grenze setzen (Edoras: 59999968) |
+| Nur Regionsdateien geliefert | Immer kompletten Weltordner mit `level.dat` |
+
+### Arbeitsweise
+- Den gemeldeten Fehler reparieren, nicht das Element ersetzen (Das Giebel-Y bleibt ein Y).
+- Nach jeder Korrektur prüfen, ob etwas anderes verschwunden oder kaputt ist (Anzahl Häuser, Laternen, Bäume vorher und nachher).
+- Pro Fehlerart zählen, wie oft er in der fertigen Welt vorkommt. Erst bei 0 liefern, sonst die Ausnahme nennen.
+
+## Abnahmeprüfung: `skripte/pruefe_welt.py` (verbindlich, seit 16.12.2026)
+
+`welt_anlegen.py` ruft die Prüfung bei jeder Welt auf und endet mit Rückgabewert 1, wenn etwas gefunden wird. Einzelaufruf: `python pruefe_welt.py WELTORDNER`. Eine Welt mit FEHLER wird nicht geliefert. Ausnahmen nur, wenn der Nutzer sie ausdrücklich will. Nicht die Prüfung abschwächen, um zu bestehen.
+
+Geprüft werden: Pflanzen ohne Boden, schwebende Blöcke, Teile ohne Halt, unverbundene Zäune und Scheiben, versperrte Türen, fehlende Blockentities, Laternen im Laub, Schornsteine mit Feuer, Bäume am Wasser oder auf Stein und Sand, Uferhöhe, Wasserwände, getrennte Gewässer, ineinander gebaute Bauwerke (`kollisionen` in `*_info.json`, neue Orte müssen das wie `setze()` in `ort_edoras.py` mitschreiben). Gefällestufen im Wasser sind nur eine Warnung.
+
+Grenzen: Schwebendes und Bäume am Rand des erzeugten Ausschnitts werden nicht beurteilt. Aussehen, Blockvariation, eckige Formen, gerade Wege, Treppenrichtung und fehlende Gebäudearten bleiben Sichtprüfung. Meldet der Nutzer einen neuen Fehler, bekommt er hier eine eigene Prüfung.
+
+Stand Edoras15 (16.12.2026): bestanden (0 Fehlerarten, 1 Warnung: 11 Zellen an zwei Gefällestufen). Nicht im Spiel geprüft.
+
+Edoras15, Ursachen und Regeln:
+- Zäune, die mit `setb` gesetzt werden, haben keine Verbindungszustände und stehen im Spiel einzeln. Gipfelzaun über `ZAUN` und `zaun_verbinden()` verbinden, schräge Stellen brauchen Zwischenpfosten.
+- Pfahlspitzen auf der Pfahlwand stehen absichtlich einzeln (Entscheidung des Nutzers). Das Bauskript meldet sie als `pfahlspitzen` in `*_info.json`, nur diese nimmt die Prüfung aus.
+- `_bodenpflanzen_pruefen` ließ Landpflanzen auf Wasser stehen. Behoben.
+- Zufallsbäume: jetzt müssen alle untersten Stammblöcke auf Erde und 4 Blöcke vom Wasser weg stehen (`stammfuss_ok`). Ändert die Testregion Mindolluin: etwa 7 % weniger Eichenholz als vorher.
+- Neue Prüfungen "Aktive Blöcke": Lagerfeuer an, Signalfeuer mit Heuballen, freier Rauchabzug, Blockentity passt zum Block, Laub verwelkt nicht, Sand/Kies/Betonpulver nicht über Luft. Mit absichtlich eingebauten Fehlern getestet.
