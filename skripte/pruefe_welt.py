@@ -195,6 +195,28 @@ def pruefe(welt, zeigen=4):
     melde(fehler, 'Sand/Kies/Betonpulver ueber Luft (faellt beim naechsten Block-Update)', [wo(*q) for q in np.argwhere(faellt)])
     del laubm, nah, fest_laub, faellt
 
+    # ---- Mauern und Scheiben: sichtbare, sinnvolle Formen
+    mauer, scheibe = [], []
+    for y, z, x in np.argwhere(maske(lambda n, p: n.endswith('_wall') and not n.endswith(('_wall_sign', '_wall_banner')) and p.get('up') == 'false')[V]):
+        p = st[V[y, z, x]][1]
+        if {k for k in FB if p.get(k, 'none') != 'none'} not in ({'north', 'south'}, {'east', 'west'}): mauer.append(wo(y, z, x))
+    melde(fehler, 'Mauer ohne Pfosten und ohne gerade Verbindung (unsichtbar oder halb)', mauer)
+    for y, z, x in np.argwhere(maske(lambda n, p: n.endswith('glass_pane'))[V]):
+        p = st[V[y, z, x]][1]
+        if (p.get('north') == 'true' or p.get('south') == 'true') and (p.get('east') == 'true' or p.get('west') == 'true'): scheibe.append(wo(y, z, x))
+    melde(fehler, 'Glasscheibe als Kreuz oder Ecke statt flach im Fenster', scheibe)
+
+    # ---- Strassenlaternen mit Abstand zu Gebaeuden (Positionen aus dem Bauskript)
+    nah = []
+    frei_l = maske(lambda n, p: n in ('air',) + PFLANZEN + NATUR or n.endswith('_leaves'))[V]
+    for p in glob.glob(os.path.join(welt, '*_info.json')):
+        for lx, g, lz, dx, dz in json.load(open(p, encoding='utf-8')).get('laternen', []):
+            sp = [(lx, lz), (lx + dx, lz + dz)]
+            ring = {(a + i, c + j) for a, c in sp for i in range(-2, 3) for j in range(-2, 3)} - set(sp)
+            stufe = lambda y, z, x: b(y, z, x)[0].endswith('_stairs') and b(y - 1, z, x)[0] in NATUR      # Wegstufe im Hang, kein Bauwerk
+            if any(not frei_l[g + 64 + h, c - oz, a - ox] and not stufe(g + 64 + h, c - oz, a - ox) for a, c in ring for h in range(2, 7)): nah.append((lx, g, lz))
+    melde(fehler, 'Strassenlaterne zu nah an einem Bauwerk', nah)
+
     # ---- Laternen im Laub
     laub = maske(lambda n, p: n.endswith('_leaves'))
     melde(fehler, 'Laterne im Laub', [wo(y, z, x) for y, z, x in np.argwhere(maske(lambda n, p: n == 'lantern')[V])
@@ -266,6 +288,13 @@ def pruefe(welt, zeigen=4):
                 k = np.unravel_index(np.argmin(s), s.shape)
                 if s[k] <= 30: sperre.append((int(k[1]) + ox, int(k[0]) + oz, int(s[k])))
     melde(fehler, 'Gewaesser fast verbunden, aber getrennt (x, z, Abstand)', sperre)
+
+    # ---- Protokoll des Bauskripts vollstaendig: fehlt eine Liste, liefe die zugehoerige Pruefung still ins Leere
+    infos = glob.glob(os.path.join(welt, '*_info.json'))
+    if not infos: warnung['Kein *_info.json: Kollisionen und Laternenabstand NICHT geprueft'] = [os.path.basename(os.path.abspath(welt))]
+    for p in infos:
+        i = json.load(open(p, encoding='utf-8'))
+        melde(fehler, 'Liste fehlt in %s (Pruefung liefe leer)' % os.path.basename(p), [k for k in ('kollisionen', 'pfahlspitzen', 'laternen') if k not in i])
 
     # ---- Bauwerke ineinander (Protokoll des Bauskripts)
     for p in glob.glob(os.path.join(welt, '*_info.json')):

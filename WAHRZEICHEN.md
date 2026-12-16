@@ -150,3 +150,28 @@ Die Welt wurde auf 60.000 × 40.000 Blöcke erweitert, damit gehören diese Orte
 ## Weitere Orte aus der Karte (Stufe 3, Landmarken, Bedarf offen)
 
 Caradhras, Hoher Pass, Trollhöhen, Schlimmheide, Schwertelfelder, Drúadan-Wald, Erelas und die übrigen Leuchtfeuer, Kap Forochel, Rabenberg, Dunland-Dörfer. Diese entstehen aus dem Katalog (Landmarken, Siedlungen) und brauchen keine eigene Testwelt.
+
+## Ergänzungen aus dem Abgleich mit der Baynes-Karte (16.12.2026)
+
+Quelle: `docs/abgleich_baynes_karte.md` (Tolkien-Society-Karte von Pauline Baynes, mit Anmerkungen von Tolkien). Alle Orte stehen jetzt auch in `skripte/karte_daten.json` (`sites`). Stufe in Klammern: 1 Wahrzeichen, 2 mittlerer Ort, 3 Landmarke oder kleine Siedlung. Bau: eigen = eigene Testwelt, Katalog = aus vorhandenen Elementen, Landschaft = nur Gelände und Bewuchs.
+
+Eriador und Lindon:
+1. Forlond (3, Katalog Hafen) und Harlond in Lindon (3, Katalog Hafen), die beiden Elbenhäfen am Golf von Lhûn.
+2. Lond Daer (3, Katalog Ruine) an der Gwathlo-Mündung, Sarn-Furt (3, Katalog Furt mit Wachposten).
+3. Auenland und Umgebung: Brandyweinbrücke (3, eigen), Bockenburger Fähre, Buckelstadt, Froschmoorstetten, Stock (alle 3, Katalog Dörfer und Hobbitbauten).
+4. Bree-Land: Archet, Schlucht (Combe), Stadel (alle 3, Katalog), dazu Alter Mann Weide (3, eigen, Easter Egg im Alten Wald).
+5. Mückenwassermoore (3, Landschaft), Letzte Brücke (3, eigen), Ettenöden (3, Landschaft), Berg Gram (3, Katalog Orkfeste), Steintrolle (3, Katalog Easter Egg), Schwanfleet (3, Landschaft Sumpf).
+6. Lossoth-Lager (3, Katalog) und Wrack von Arveduis Schiff (3, Katalog Easter Egg) an der Eisbucht von Forochel.
+
+Nebelgebirge, Anduin und Düsterwald:
+7. Celebdil (Zirakzigil) und Fanuidhol (3, Landschaft), Methedras (3), Dol Baran (3), Pforte von Rohan (3), Entthing (3), Wellinghall (3, eigen).
+8. Eothéod und Framsburg (3, Landschaft und Katalog Siedlung) an den Anduin-Quellen, Alte Furt (3, Katalog), Waldmenschen-Siedlung (3, Katalog), Feld von Celebrant (3, Katalog Gedenkort).
+9. Die Untiefen, Sarn Gebir, Tol Brandir, Nindalf (alle 3, Landschaft).
+
+Rohan, Gondor, Ithilien, Mordor:
+10. Steinkarrental (3, Landschaft), Mindolluin (3, Teil von Minas Tirith), Cormallen (3, eigen), Königskreuz (3, eigen, Easter Egg), Isenmündung (Carach Angren, 3, eigen mit Udûn).
+11. Tumladen (3, Landschaft), Ethring (3, Katalog), Edhellond (2, eigen), Kap Andrast (3, Landschaft), Furten des Poros (3, Katalog Furt).
+
+Neue Gebiete mit Relief oder Biom (in `areas`): Wold, Westemnet, Ostemnet, Anórien, Druwaith Iaur, Andrast, Pinnath Gelin, Lamedon, Belfalas, Nordhöhen, Südhöhen, Abendrot-Hügel. Neue Flüsse: Bruinen, Lefnui, Adorn, Limklar, Nimrodel, Verwunschener Fluss, Carnen, Eilend-Oberlauf, Celos, Serni, Ciril. Neues Gebirge: Düsterwaldgebirge, Sporn von Barad-dûr. Neuer Wald: Firienwald.
+
+Verschoben (Lage nach der Baynes-Anpassung): Linhir liegt jetzt östlich von Dol Amroth an der Gilrain-Mündung, Tharbad am Gwathlo bei Swanfleet, Dorwinion am Westufer des (neu platzierten) Meeres von Rhûn, die Turmberge östlich der Anfurten.

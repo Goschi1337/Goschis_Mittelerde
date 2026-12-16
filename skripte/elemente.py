@@ -413,7 +413,7 @@ def palme(r):
 
 
 def totbaum(r):
-    wood = r.choice(['oak', 'oak', 'spruce', 'birch', 'dark_oak'])
+    wood = r.choice(['dark_oak', 'dark_oak', 'spruce', 'birch'])
     b = Baum(r, wood, 'oak')
     h = r.randint(7, 14)
     pts = kurve(r, h, r.uniform(0, 1.6), r.random() * 6.283, r.uniform(0, .8))

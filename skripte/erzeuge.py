@@ -539,7 +539,7 @@ def vegetation(ids, A, S, cls, wl, slope, bx, bz, cx, cz, rx, rz, grassy):
             sp = SPECIES[int(np.searchsorted(SPW[c_], H01(t_x, t_z, 43), side='right').clip(0, len(SPECIES) - 1))]
             wn_ = A['wnear'][t_z - oz, t_x - ox]
             if wn_ > -900 and abs(s_ - wn_) <= 4 and sp in ('oak', 'beech', 'birch', 'ancient') and H01(t_x, t_z, 45) < 0.45: sp = 'willow'
-            elif H01(t_x, t_z, 46) < (0.06 if c_ == 18 else 0.025) and sp not in ('palm', 'cypress'): sp = 'dead'
+            elif c_ == 18 and H01(t_x, t_z, 46) < 0.06: sp = 'dead'   # Totholz nur im Duesterwald: sonst wirken kahle Eichenstaemme wie abgeschnittene Kronen
             vs = TEMPL[sp]
             T_ = vs[int(H01(t_x, t_z, 44) * len(vs))]
             if not stammfuss_ok(A, T_, t_x, t_z, ox, oz): continue

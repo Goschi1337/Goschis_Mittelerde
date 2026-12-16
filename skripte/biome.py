@@ -120,9 +120,7 @@ c[land & dsc] = 35
 # Weiche Baender statt gerader Streifen (nur ausserhalb des freigegebenen v5-Bereichs):
 # Die Grenzen Savanne / Wueste / Savanne / Dschungel laufen ueber eine verwackelte Breitenkoordinate,
 # dazu kommt feines Rauschen fuer fleckige Uebergangszonen. Nahe am v5-Bereich klingt das Verwackeln aus.
-_tr = np.zeros((H, W), bool); _tr[:1700, :2930] = True
-_dtr = ndi.distance_transform_edt(~_tr).astype(np.float32)
-_fd = np.clip(_dtr / 150.0, 0, 1); _fd = _fd * _fd * (3 - 2 * _fd)
+_fd = np.ones((H, W), np.float32)         # seit der Baynes-Anpassung gilt kein freigegebener v5-Bereich mehr: ueberall verwackeln
 _t = yy + _fd * (1.5 * _noise(260, 31) + 0.8 * _noise(90, 32) + 0.4 * _noise(40, 35)) + _fd * 0.45 * _noise(14, 33)
 _np = _noise(70, 34) * _fd
 _u = land & (harad | sav | dsc | ((yy > 28.4) & (c == 27) & (_t > 28.4)))   # auch Randstreifen ausserhalb der Polygone
@@ -136,7 +134,7 @@ _k[(_k == 35) & (_t < 35.6) & (_np > .45)] = 30            # Lichtungen am Dschu
 c[_u] = _k[_u]
 c[land & (reg['ice'] > .5)] = 9
 thr = 5.4 + 1.0 * _noise(90, 21)                     # Kaltgrenze, unregelmaessig
-c[land & (yy < thr) & (xx > 13) & (reg['ice'] <= .5)] = 10
+c[land & (yy < thr) & (xx > 9) & (reg['ice'] <= .5)] = 10
 # Kuesten- und Sondergebiete aus den Flaechen (Reihenfolge wie in karte_daten.json: areas)
 A = json.load(open(os.path.join(HERE, 'karte_daten.json'), encoding='utf-8'))['areas']
 for i, a in enumerate(A):
@@ -160,7 +158,7 @@ c[land & (reg['emyn'] > .5)] = 13
 c[land & (reg['brown'] > .5) & (c == 27)] = 16
 c[land & (reg['dagorlad'] > .5)] = 16
 # Waelder
-wald_klasse = {0: 18, 1: 19, 2: 20, 3: 21, 4: 23, 5: 23, 6: 23, 7: 23, 8: 22, 9: 23, 10: 23}
+wald_klasse = {0: 18, 1: 19, 2: 20, 3: 21, 4: 23, 5: 23, 6: 23, 7: 23, 8: 22, 9: 23, 10: 23, 11: 23}
 for i, kl in wald_klasse.items():
     c[land & (reg['wald%d' % i] > .5)] = kl
 # Aman, Eressea, Numenor, Himling
@@ -182,7 +180,7 @@ c[hoch & (h >= 215) & (slope > 28)] = 12
 c[aman & (h >= 230)] = 11
 # Moore
 c[land & sumpf] = 17
-c[land & (reg['marsh'] > .55) & (h < 80)] = 17
+c[land & (reg['marsh'] > .55) & (h < 92)] = 17
 # Kueste
 strand = land & (d_in < 130) & (h < 67) & (slope < 12) & ~mord
 c[strand] = 4
@@ -200,12 +198,8 @@ c[see_m & (yy < 2.6)] = 2
 c[see_m & (yy >= 2.6) & (yy < 5.5) & (h >= 22)] = 3
 c[see_m & (yy >= 2.6) & (yy < 5.5) & (h < 22)] = 0
 
-# ---- Verbinden mit der freigegebenen Biomkarte v5: im v5-Bereich (Zeilen < 1700, Spalten < 2930) bleibt sie unveraendert
-c5 = np.load(os.path.join(BIO, 'biom_v5.npy'))
-_t = np.zeros((H, W), bool); _t[:1700, :2930] = True
-c = np.where(_t, np.pad(c5, ((0, H - c5.shape[0]), (0, W - c5.shape[1]))), c).astype(np.uint8)
 # ---- Kanon vor Karte: Edoras liegt in offenem Grasland (Folde), dort kein Wald
-_e = (slice(int(18500 / BPP), int(20900 / BPP)), slice(int(33600 / BPP), int(37400 / BPP)))
+_e = (slice(int(18650 / BPP), int(21050 / BPP)), slice(int(30600 / BPP), int(34400 / BPP)))      # Edoras (neue Lage nach der Baynes-Anpassung: 32.540 / 20.350)
 c[_e] = np.where(c[_e] == 23, 25, c[_e])
 np.save(os.path.join(BIO, 'biom_v6.npy'), c)
 json.dump({str(i): v for i, v in K.items()}, open(os.path.join(BIO, 'biom_klassen.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

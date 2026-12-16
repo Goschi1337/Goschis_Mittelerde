@@ -334,10 +334,10 @@ class Vox:
                     else:
                         pr[fc] = 'true' if ok else 'false'
                 if wand:
-                    up = s.b.get((x, y, z + 1))
-                    pr['up'] = 'true' if (up and up != 'air') else 'false'
-                    if up and teile(up)[0].endswith('_wall'):
-                        pass
+                    oben = s.b.get((x, y, z + 1))
+                    seiten = {k for k in ('north', 'south', 'east', 'west') if pr[k] != 'none'}
+                    gerade = seiten in ({'north', 'south'}, {'east', 'west'})      # nur dann darf der Mittelpfosten fehlen
+                    pr['up'] = 'false' if gerade and not (oben and oben != 'air') else 'true'
                 s.b[(x, y, z)] = baue(n, pr)
         return s
 

@@ -1,6 +1,6 @@
 # Goschis Mittelerde: Projektanleitung für Claude
 
-Stand: 16.12.2026. Vor einem neuen Bauwerk zuerst den letzten Abschnitt „Leitfaden für das nächste Bauwerk“ lesen. Dieses Dokument enthält alles, was eine neue Sitzung braucht, um ohne Rückfragen weiterzuarbeiten.
+Stand: 16.12.2026. Vor einem neuen Bauwerk zuerst die Abschnitte „Leitfaden für das nächste Bauwerk“, „Fehlerkatalog“, „Abnahmeprüfung“ und „Abschluss Edoras“ am Ende lesen. Bei Widersprüchen gilt der spätere Abschnitt. Dieses Dokument enthält alles, was eine neue Sitzung braucht, um ohne Rückfragen weiterzuarbeiten.
 
 ## 1. Ziel
 
@@ -256,12 +256,12 @@ Arbeitsweise:
 
 ## Leitfaden für das nächste Bauwerk (Stand 16.12.2026)
 
-Edoras gilt für den Nutzer vorerst als fertig (letzte Testwelt: `ergebnisse/Mittelerde-Edoras15/`). Die braunen Pilzblöcke an Bäumen sind gewollt (`baumpilz` in `elemente.py`) und dürfen bleiben.
+Edoras gilt für den Nutzer vorerst als fertig (letzte Testwelt: `ergebnisse/Mittelerde-Edoras16/`). Die braunen Pilzblöcke an Bäumen sind gewollt (`baumpilz` in `elemente.py`) und dürfen bleiben.
 
 ### Vorgehen
 1. Ein Ort pro Chat. `ort_edoras.py` als Vorlage nehmen: `gelaende()` (Gelände und Gewässer im Fenster `CX`, `CZ`, `WIN`), Bauwerke, Wege, Bäume, `validiere()`, `schwebend()`, Regionen schreiben. Danach `welt_anlegen.py` und eine `INDEX.md` mit Teleportbefehlen.
 2. Vor dem Bauen Kanon und Referenz prüfen. Jede Testwelt bekommt einen neuen Ordnernamen.
-3. In einer frischen Umgebung fehlen `out/` und `biom/*.npy`. In `skripte/` in dieser Reihenfolge erzeugen (etwa 10 Minuten): `gcc -O3 -o hydro hydro.c -lm`, `erweitere_karte.py`, `hoehenmodell_v5.py`, `hoehenmodell.py`, `biome_v5.py`, `biome.py`. Alle Skripte aus `skripte/` werden gebraucht, auch `begehbar.py`.
+3. In einer frischen Umgebung fehlen `out/` und `biom/*.npy`. In `skripte/` in dieser Reihenfolge erzeugen (etwa 10 Minuten): `gcc -O3 -o hydro hydro.c -lm`, `hoehenmodell.py`, `biome.py` (seit der Baynes-Anpassung gibt es keine v5-Skripte mehr). Alle Skripte aus `skripte/` werden gebraucht, auch `begehbar.py`.
 4. Vor Änderungen den letzten Stand unverändert nachbauen und Block für Block mit der vorhandenen Welt vergleichen. Bei Edoras12 waren es 0 Abweichungen. Danach ist jede Abweichung eine Folge der eigenen Änderung.
 
 ### Gewässer
@@ -279,7 +279,7 @@ Edoras gilt für den Nutzer vorerst als fertig (letzte Testwelt: `ergebnisse/Mit
 - Nichts als im Spiel geprüft melden.
 
 ### Offen
-- Spielprüfung von Edoras15.
+- Spielprüfung von Edoras16.
 - Elf Gebäude im äußeren Ring fehlen (kein Platz), Vorschlag: Gehöfte vor der Pfahlwand.
 - Zwei Gefällestufen von je 1 Block im Snowbourn.
 
@@ -293,7 +293,7 @@ Alle Fehler, die der Nutzer bisher gemeldet hat. Sie dürfen bei keinem neuen Ba
 ### Bewuchs und Bäume
 | Fehler | Regel | Absicherung |
 |---|---|---|
-| Gras, Blumen, Farne auf Stein, Pflaster oder in der Luft | Nur auf Erde, Gras, Moos, Sand | Auto: `_bodenpflanzen_pruefen`. Lücke: Pflanzen direkt über fließendem Wasser lässt die Funktion stehen |
+| Gras, Blumen, Farne auf Stein, Pflaster oder in der Luft | Nur auf Erde, Gras, Moos, Sand | Auto: `_bodenpflanzen_pruefen`, auch über Wasser (seit Edoras15) |
 | Bäume auf Stein, Sand, Kies | Nur auf Gras, Podsol, Erde | Auto nur für Zufallsbäume (`A['soil']`). Von Hand gesetzte Bäume prüfen |
 | Bäume im Wasser oder zu nah an Fluss und See | Mindestens 4 Blöcke Abstand zu jedem Gewässer | Auto nur für Zufallsbäume (`wdist`). `baeume()` prüft bei Bachbäumen den Bach, bei Ringbäumen kein Wasser: Prüfen |
 | Schwebende Wurzeln, Kronenteile, Äste | Ebener Boden, Baum flächenverbunden | Auto: `verbinde_baum`. Ebenheit in `baeume()` mitnehmen |
@@ -307,7 +307,9 @@ Alle Fehler, die der Nutzer bisher gemeldet hat. Sie dürfen bei keinem neuen Ba
 | Lagerfeuer, Laterne, Kerze, Zaun auf Halbplatte | Darunter Vollblock | Auto bei Katalog-Elementen (`bereinige`), bei Orten Prüfen |
 | Ketten, Laternen ohne Halt | Kette braucht oben einen festen Block | Auto: `validiere` |
 | Fenster, Gitter, Banner, Kreuze, Y-Zier, Treibholz, Ruinenteile, Wehrgangbretter frei in der Luft | Jeder Block mit Flächenkontakt, keine reinen Diagonalen | Auto: `schwebend` entfernt und meldet. Die Ursache beheben, nicht nur entfernen lassen |
-| Zäune, Scheiben, Mauern unverbunden | `verbinde()` aufrufen | Prüfen |
+| Zäune unverbunden | `verbinde()` bzw. `zaun_verbinden()`; schräge Stellen mit Zwischenpfosten. Pfahlspitzen bleiben einzeln | `pruefe_welt.py` |
+| Mauern unsichtbar oder halb | `up=false` nur bei genau gerader Verbindung | Auto: `mauern_und_scheiben()`, `pruefe_welt.py` |
+| Glasscheiben als Kreuz oder Ecke | Scheibe liegt in genau einer Wandebene | Auto: `mauern_und_scheiben()`, `pruefe_welt.py` |
 | Truhen, Banner, Betten, Glocken unsichtbar | Blockentity eintragen | Auto für die Typen in `_be_typ`, neue Typen dort ergänzen |
 
 ### Gebäude
@@ -322,6 +324,7 @@ Alle Fehler, die der Nutzer bisher gemeldet hat. Sie dürfen bei keinem neuen Ba
 | Passende Gebäude fehlen (Ställe in Rohan) | Vorher überlegen, wovon die Bewohner leben |
 | Schornstein dünn, mit Kerbe, Feuer an falscher Stelle | Vier gleiche Seiten, Feuer oben in der Mitte, nur bei jedem dritten |
 | Laternen uneinheitlich, in Mauern oder ganz verschwunden | Eine Variante, nur auf freiem Boden, gesetzte Anzahl ausgeben |
+| Straßenlaternen zu nah an Gebäuden | 2 Blöcke ringsum frei von Bauwerken (Edoras16: 30 statt 39 Laternen) |
 
 ### Ortsbild
 - Nichts Eckiges: Terrassen, Mauern, Tore, Brunnen, Gärten und Äcker unregelmäßig.
@@ -361,3 +364,69 @@ Edoras15, Ursachen und Regeln:
 - `_bodenpflanzen_pruefen` ließ Landpflanzen auf Wasser stehen. Behoben.
 - Zufallsbäume: jetzt müssen alle untersten Stammblöcke auf Erde und 4 Blöcke vom Wasser weg stehen (`stammfuss_ok`). Ändert die Testregion Mindolluin: etwa 7 % weniger Eichenholz als vorher.
 - Neue Prüfungen "Aktive Blöcke": Lagerfeuer an, Signalfeuer mit Heuballen, freier Rauchabzug, Blockentity passt zum Block, Laub verwelkt nicht, Sand/Kies/Betonpulver nicht über Luft. Mit absichtlich eingebauten Fehlern getestet.
+
+## Edoras16 (16.12.2026): Spielprüfung von Edoras15
+- Mauern mit `up=false` ohne gerade Verbindung sind unsichtbar oder halb. `up=false` nur bei genau gerader Verbindung. Am Ende `mauern_und_scheiben()` aufrufen.
+- Glasscheiben nie mit jedem festen Nachbarn verbinden: ein Fenster liegt in einer Wandebene (eine Achse).
+- Straßenlaternen: 2 Blöcke Abstand zu Bauwerken (`lampe`, Liste `LATERNEN`).
+- Alle drei Fehler hat `pruefe_welt.py` jetzt als eigene Prüfung. Neue Orte müssen `laternen` in `*_info.json` schreiben.
+
+## Abschluss Edoras (16.12.2026)
+
+Der Nutzer hat Edoras16 als fertig abgenommen ("dann sind wir jetzt fertig"). Endstand: `ergebnisse/Mittelerde-Edoras16/`, Abnahmeprüfung 0 Fehlerarten, 1 Warnung (zwei Gefällestufen von je 1 Block im Snowbourn). Nicht gebaut: elf Gebäude im äußeren Ring.
+
+### Learnings für den nächsten Ort
+- Eine bestandene Prüfung heißt nur: keine bekannte Fehlerart. Edoras15 bestand und hatte im Spiel kaputte Mauern, Kreuz-Scheiben und zu enge Laternen. Nach der Lieferung bleibt die Sichtprüfung des Nutzers nötig.
+- Jeder neue Spielfehler: Ursache im Weltstand nachmessen, Bauskript beheben, eigene Prüfung in `pruefe_welt.py` ergänzen und zeigen, dass sie am alten Stand oder an absichtlich eingebauten Fehlern anschlägt.
+- Blockzustände selbst vollständig setzen. Der Server korrigiert Verbindungen fertiger Chunks beim Laden nicht. Verbindungen erst am Ende setzen, wenn alles gebaut ist.
+- `*_info.json` eines neuen Ortes braucht `kollisionen`, `pfahlspitzen` und `laternen`, sonst meldet `pruefe_welt.py` einen Fehler. Leere Listen sind erlaubt, wenn es nichts zu melden gibt. Ohne `*_info.json` gibt es nur eine Warnung.
+- Nach Änderungen an `erzeuge.py` die Testregion Mindolluin vorher und nachher vergleichen und die Abweichung benennen.
+- Nach Filtern (Abstand, Platzbedarf) die Anzahl vorher und nachher nennen.
+
+### Arbeiten auf zwei PCs
+- Die Skripte wandern über Git. `ergebnisse/Mittelerde-*` des einen PCs ist auf dem anderen nicht da. Die Welt neu bauen oder kopieren und dabei sagen, was davon geschah.
+- Vor dem Schreiben die Dateien neu vom PC holen. Die Arbeitskopien haben Windows-Zeilenenden, beim Vergleich ignorieren.
+- Commits macht der Nutzer, Claude committet nur auf Wunsch.
+
+### Obsidian
+- Notiz: `Goschis AI Informationen/Minecraft Mods/Mittelerde-Welt (Minecraft).md`. Nur Endstand und offene Punkte, keine Arbeitsschritte.
+
+## Minas Tirith (Stand 16.12.2026, in Arbeit)
+
+Entwurf: `docs/superpowers/specs/2026-12-16-minas-tirith-design.md`, Plan: `docs/superpowers/plans/2026-12-16-minas-tirith.md`. Module `skripte/mt_*.py`, Rahmen `skripte/ort_minas_tirith.py`, Pilot `skripte/mt_pilot.py` (Welt `ergebnisse/Mittelerde-MinasTirith-Pilot/`). Geometrie und Stil sind vorab festgelegt (`mt_geom.py`, `mt_stil.py`), alle Bau-Module schreiben nur über `Ctx.setb`, das gegen die 3D-Zuständigkeitskarte `mt_geom.owner` prüft.
+
+Rückmeldung des Nutzers zum Pilot (16.12.2026): Stil und Hausvariationen gefallen. Gewünscht: (1) Stadt 20 % größer, damit die Gassen nicht gequetscht wirken und der Fels mit dem Weißen Baum groß genug ist. (2) Stadt in den Berg gebaut: Rückseite der Ringe liegt am Hang des Mindolluin, Mauern gehen dort in den Fels über. (3) Nachts überall beleuchtet (Laternen, keine dunklen Ecken, Mobs sollen in der Stadt nicht spawnen). (4) Baumkronen sind teils abgeschnitten (offene Stammenden), alle Baumvarianten prüfen.
+
+Verbindliche Anforderungen für alle Orte:
+- Beleuchtung: Jede begehbare Fläche in Orten bekommt Blocklicht. Die Prüfung rechnet das Licht aus den Lichtquellen und meldet dunkle Zellen.
+- Umgebung eines Ortes (Bäume, Bodenelemente, Gehöfte, Wege, Ruinen, Easter Eggs) wird mitgebaut und später mit dem Ort in die Landschaft eingefügt. Dabei müssen die Bibliotheken (Bäume, Elementkatalog, Siedlungen) über die gesamte Karte verteilt werden, und in der Nähe von Orten muss die Umgebung optisch zum Ort passen. Gilt für Edoras und Minas Tirith, Umsetzung in der Vollgenerierung, aber schon jetzt im Plan berücksichtigen.
+- Baumprüfung: Kronen müssen vollständig sein, keine kahlen Stammenden ausgenommen Totholz, Bambus, Palmen.
+
+
+## Baynes-Anpassung der Karte (16.12.2026, gilt vor allen älteren Aussagen zu Karte, Höhenmodell und Rahmen)
+
+Auftrag des Nutzers: Die Karte soll so genau wie möglich der Tolkien-Society-Karte von Pauline Baynes (mit Tolkiens Anmerkungen) folgen, auch gegen die frühere Freigabe von v5 und v6. Númenor und Aman bleiben wie sie sind. Grundlage ist der Abgleich `docs/abgleich_baynes_karte.md` (Opus-Agent: 27 Ankerorte, 83 Abweichungen, 47 fehlende Orte).
+
+Was geschehen ist:
+- `skripte/baynes_warp.py`: Thin-Plate-Spline, die alle Punkte der alten Karte so verschiebt, dass 29 Ankerorte genau auf ihrer Baynes-Lage liegen (affine Abbildung Baynes-Pixel nach Karteneinheiten, Bericht Abschnitt 1.2). Rahmen und Aman sind festgehalten. Geprüft: keine Faltungen (kleinste Jacobi-Determinante 0,09).
+- `skripte/baynes_anpassen.py`: liest `karte_daten_vor_baynes.json` (Sicherung des alten Stands) und schreibt `karte_daten.json`. Stufe 1: lokale Korrekturen aus dem Bericht (Abschnitt 4) in den alten Koordinaten. Stufe 2: Verzerrung. Stufe 3: Lindon, Forochel, Golf von Lhûn, Minhiriath, Eryn Vorn, Enedwaith bis Andrast, die Mündungen von Baranduin, Gwathlo, Isen und die Gebiete Andrast, Druwaith Iaur, Pinnath Gelin, Anfalas direkt nach dem Baynes-Bild gesetzt, weil es dort keine Anker gibt und die Verzerrung nur extrapoliert hätte. Stufe 4: Umrechnung in den Endrahmen.
+- **Neue Konvention: `karte_daten.json` steht im Endrahmen 60 × 40.** Der Westmeer-Einschub ist in die Koordinaten eingerechnet (alles außer Aman und Númenor um +5,0 nach Osten), `hoehenmodell.py` fügt kein Meer mehr ein (`XWP = 0`). Grund: Lindon reicht bei Baynes bis x 4 (vor dem Einschub) und hätte die Einschubnaht bei 8,55 überquert. Lindon liegt jetzt etwa 3,5 Einheiten östlich von Aman.
+- `hoehenmodell.py` und `biome.py` rechnen die ganze Karte neu, ohne Verbindung mit v5 (kein freigegebener Altbereich mehr). Fest einprogrammierte Formen (Gipfel, Seen, Emyn Muil, Sümpfe, Mordor-Mitte, Schicksalsberg, Pässe) laufen über `wq()` durch dieselbe Verzerrung. Mordor-Wall außen 700 statt 1.500 Blöcke (Ithilien ist bei Baynes nur etwa 1.000 Blöcke breit), Mordor-Westrand an den Ephel Dúath bei x 40,8.
+- Cache `biom/bio_glatt_v6_21.npy` gelöscht (wird von `erzeuge.py` neu berechnet). Einzige Sicherung des alten Stands, zugleich Eingabe von `baynes_anpassen.py`: `skripte/karte_daten_vor_baynes.json` (die alten Skripte und Zwischenergebnisse stehen nur noch in der Git-Historie).
+- Gelöscht am 16.12.2026 (überholt): `erweitere_karte.py`, `hoehenmodell_v5.py`, `biome_v5.py`, `karte_daten_v5.json` und alle `*_v5`-Zwischenergebnisse. Reihenfolge jetzt: `baynes_anpassen.py` (nur bei Änderungen an den Kartendaten), `hoehenmodell.py`, `biome.py`, `erzeuge.py`.
+- Neu in der Karte: 47 Orte (Liste in `WAHRZEICHEN.md`), 12 Gebiete, 11 Flüsse, Düsterwaldgebirge, Sporn von Barad-dûr, Firienwald, Forlindon und Harlindon mit Golf von Lhûn und Forochel-Bucht, Halbinsel Andrast, Umbar-Förde. Tharbad, Linhir, Dorwinion, Turmberge, Fornost, Meer von Rhûn, Núrnen (jetzt in Mordor) und der Westteil von Minhiriath bis Andrast liegen anders.
+
+Neue Lage der gebauten Orte (Endrahmen, Blockkoordinaten; die alten Testwelten bleiben gültig, passen aber nicht mehr zur neuen Karte):
+- Edoras: alt 34.800 / 20.200, neu 32.540 / 20.350. `ort_edoras.py` steht seit 16.12.2026 auf `CX, CZ = 32540, 20350`, Regionen 63/39 und 64/39. Testbau im neuen Gelände: 51 Häuser (wie vorher), 0 schwebende Blöcke, Meduseld bei Y 96.
+- Minas Tirith: Stadtmitte alt 37.000 / 22.200, neu 39.190 / 22.670. `mt_geom.py` steht seit 16.12.2026 auf `CX, CZ = 38910, 22110`, Regionen 75/42, 76/42, 75/43, 76/43, der Pilot `mt_pilot.py` auf r.76.42 und r.76.43. Nur die Lage wurde geändert, sonst nichts (Minas Tirith ist nicht fertig und wird in einem anderen Chat weitergebaut). `test_mt_geom.py` besteht mit 15 von 16 Tests, es fällt `test_d_form_bergwand` (Felswand hinter Ring 1 an der Stelle k=1, w=-216 um mehr als 20 Blöcke zu niedrig). Das natürliche Gelände am Mindolluin ist nach der Neuberechnung etwas anders, der Standort im Gelände (Mindolluin-Fuß, Felsnase) muss im Minas-Tirith-Chat geprüft und gegebenenfalls um wenige Hundert Blöcke verschoben werden.
+- Helms Klamm neu 30.720 / 19.780, Osgiliath 39.770 / 22.540, Isengart 29.440 / 18.270. Die Testwelt Mindolluin (Welt-x 36.352 bis 38.400) zeigt jetzt anderes Gelände.
+- Abstand Edoras bis Minas Tirith: jetzt rund 6.700 statt 3.000 Blöcke (Baynes und Kanon: über 100 Leugen).
+
+Bekannte Grenzen und Unsicherheiten:
+- Die Lage außerhalb der Ankerorte (Rhûn, Harad, Lindon, Enedwaith, Forochel) ist Baynes-treu in Form und Anordnung, in der Zahl aber um 1.000 bis 3.000 Blöcke unsicher (Bericht, Abschnitt 5). Rhûn und Harad gehen über das Baynes-Bild hinaus und sind nur mitverzerrt.
+- Umbar liegt jetzt 4,7 Einheiten weiter südlich (Baynes und Tolkiens Breitenangabe). Die Biombänder in Harad (`biome.py`: Wüste ab y 28,4, Savanne ab 31,5, Dschungel ab 34,9) sind nicht angepasst.
+- Ithilien ist schmal (etwa 1.000 Blöcke zwischen Anduin und Ephel Dúath), das ist Baynes-Maßstab.
+- `karte/mittelerde-karte.html` entsteht jetzt aus `karte_daten.json` mit `skripte/karte_html.py` (Beschriftungen in `skripte/karte_labels.json`). Höhenmodell-Viewer, Kartenentwurf und Biomen-Viewer (Abschnitt 8) sind am 16.12.2026 neu veröffentlicht. Das Plandokument (Abschnitt 8) ist unverändert und zeigt noch den alten Stand.
+- Nichts davon wurde im Spiel geprüft. Geprüft: Verzerrung ohne Faltung, Höhenmodell und Biome laufen durch, `erzeuge.py` schreibt Regionen (Test 63/39 bis 64/40 um das neue Edoras), Überlagerung mit der entzerrten Baynes-Karte in der Draufsicht. Noch offen: Testregionen der alten Orte, `pruefe_welt.py` gegen neu gebaute Welten, Sichtprüfung des Nutzers.
+
+**OFFEN, Minas Tirith: Standort noch zu wechseln (Entscheidung des Nutzers vom 16.12.2026).** Die Lage 38.910 / 22.110 in `mt_geom.py` ist nur ein Platzhalter, der den Ort an die neue Baynes-Lage setzt. Beim Weiterbau im Minas-Tirith-Chat zuerst den Standort im neuen Gelände prüfen und gegebenenfalls verschieben (Mindolluin-Fuß, Felsnase, Wandhöhe), danach `REGIONEN` in `mt_geom.py` und `REG` in `mt_pilot.py` anpassen und `test_mt_geom.py` bis 16 von 16 laufen lassen. Bis dahin nichts am Ort selbst ändern.

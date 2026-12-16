@@ -1,6 +1,6 @@
 """Edoras mit Meduseld im echten Kartengelaende.
-Aufruf: python ort_edoras.py Ausgabeordner   (schreibt region/ mit r.67.39 und r.68.39, danach welt_anlegen.py)
-Ort in Weltkoordinaten (Endrahmen): Mitte x 34.800, z 20.200. u = Ost, w = Sued relativ zur Mitte, Y 74 ist die Ebene.
+Aufruf: python ort_edoras.py Ausgabeordner   (schreibt region/ mit r.63.39 und r.64.39, danach welt_anlegen.py)
+Ort in Weltkoordinaten (Endrahmen): Mitte x 32.540, z 20.350. u = Ost, w = Sued relativ zur Mitte, Y 74 ist die Ebene.
 Alles Zufaellige ist ueber feste Seeds deterministisch.
 """
 import sys, os, math, random, collections, glob, importlib, time, json
@@ -15,10 +15,10 @@ from scipy import ndimage as _ndi
 for _m in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kat_*.py'))):
     importlib.import_module(os.path.basename(_m)[:-3])
 
-CX, CZ = 34800, 20200
+CX, CZ = 32540, 20350       # neue Lage nach der Baynes-Anpassung (16.12.2026); vorher 34800, 20200
 BASE = 74
 WIN = 230
-REGIONEN = [(67, 39), (68, 39)]
+REGIONEN = [(63, 39), (64, 39)]
 # Hoehenprofil des Huegels: (Radius im verzerrten Mass, Hoehe ueber BASE). Flache Ringe tragen Haeuser, Rampen sind hoechstens 45 Grad steil.
 RS = np.array([0, 31, 37, 55, 61, 79, 84, 101, 105, 119, 127, 1e9])
 HS = np.array([22, 22, 17, 17, 12, 12, 7, 7, 3, 3, 0, 0], float)
@@ -551,6 +551,7 @@ def torhaus():
     return ug
 
 
+LATERNEN = []     # (x, Boden, z, Armrichtung) der Strassenlaternen, fuer die Abnahmepruefung
 ZAUN = set()      # Pfosten des Gipfelzauns (werden am Ende verbunden)
 SPITZEN = set()   # Pfahlspitzen der Palisade: stehen absichtlich einzeln
 
@@ -564,6 +565,30 @@ def zaun_verbinden():
             ok = nb.startswith('spruce_fence') if nb is not None else y <= boden(x + dx, z + dz)
             pr.append('%s=%s' % (s, 'true' if ok else 'false'))
         W[(x, y, z)] = 'spruce_fence[%s,waterlogged=false]' % ','.join(pr)
+
+
+def mauern_und_scheiben():
+    """Endgueltige Verbindungszustaende aller Mauern und Glasscheiben, nachdem alles gesetzt ist."""
+    R = (('east', 1, 0), ('north', 0, -1), ('south', 0, 1), ('west', -1, 0))
+    nicht_voll = ('air', 'lantern', 'chain', 'short_grass', 'tall_grass', 'fern', 'dandelion', 'poppy', 'cornflower', 'oxeye_daisy', 'azure_bluet', 'allium')
+    def fest(x, y, z):
+        b = W.get((x, y, z))
+        if b is None: return y <= boden(x, z)
+        n = b.split('[')[0]
+        return not (n in nicht_voll or n.endswith(('_stairs', '_slab', '_door', '_trapdoor', '_fence', '_fence_gate', '_leaves', '_banner', '_sign', '_carpet', 'candle', 'torch')))
+    for (x, y, z), b in list(W.items()):
+        n = b.split('[')[0]
+        if n.endswith('_wall') and not n.endswith(('_wall_sign', '_wall_banner')):
+            s = {k for k, dx, dz in R if fest(x + dx, y, z + dz)}
+            oben = W.get((x, y + 1, z), 'air')
+            up = not (s in ({'north', 'south'}, {'east', 'west'}) and oben == 'air')
+            W[(x, y, z)] = '%s[%s,up=%s,waterlogged=false]' % (n, ','.join('%s=%s' % (k, 'low' if k in s else 'none') for k, _, _ in R), 'true' if up else 'false')
+        elif n.endswith('glass_pane'):
+            s = {k for k, dx, dz in R if fest(x + dx, y, z + dz)}
+            # ein Fenster liegt in genau einer Wandebene: die Achse mit den meisten Anschluessen gewinnt
+            ow = len(s & {'east', 'west'}); ns = len(s & {'north', 'south'})
+            achse = ('east', 'west') if ow >= ns else ('north', 'south')
+            W[(x, y, z)] = '%s[%s,waterlogged=false]' % (n, ','.join('%s=%s' % (k, 'true' if k in achse else 'false') for k, _, _ in R))
 
 
 def oberer_zaun():
@@ -604,6 +629,11 @@ def lampe(x, z, g, arm):
         if any((cx_, yy, cz_) in W for yy in range(g + 1, g + 8)): return False
         if abs(boden(cx_, cz_) - g) > 1: return False
         if BACH[0][cz_ - (CZ - WIN), cx_ - (CX - WIN)] > -900: return False
+    for (cx_, cz_) in ((x, z), (x + dx, z + dy)):               # Abstand zu Gebaeuden und Bauteilen: 2 Bloecke ringsum frei
+        for a in range(-2, 3):
+            for c in range(-2, 3):
+                if any(W.get((cx_ + a, yy, cz_ + c), 'air') != 'air' and W[(cx_ + a, yy, cz_ + c)].split('[')[0] not in _PFL for yy in range(g + 2, g + 7)): return False
+    LATERNEN.append((x, g, z, dx, dy))
     v = BR.lampe_vox(arm, x * 31 + z * 17)
     for (ddx, ddy, dz), b in v.b.items():
         setb(x + ddx, g + 1 + dz, z + ddy, b)
@@ -1084,6 +1114,7 @@ def main(out):
     validiere()
     schwebend()
     zaun_verbinden()
+    mauern_und_scheiben()
     print('Bloecke', len(W), flush=True)
     ec = in_buckets()
     os.makedirs(os.path.join(out, 'region'), exist_ok=True)
@@ -1126,7 +1157,7 @@ def main(out):
         E.write_region(p, chunks)
         print('r.%d.%d.mca %.1f MB, %.0f s' % (rx, rz, os.path.getsize(p) / 1e6, time.time() - t1), flush=True)
     json.dump({'bloecke': E.NAMES, 'biome': E.BIOMES}, open(os.path.join(out, 'paletten.json'), 'w'), indent=1)
-    info = dict(mitte=(CX, CZ), meduseld=(hx, gH, hz), tor_u=ug, haeuser=gesetzt, kollisionen=KOLL, pfahlspitzen=sorted(p for p in SPITZEN if W.get(p) == 'spruce_fence'), huegelhoehe=int(SM[WIN, WIN]))
+    info = dict(mitte=(CX, CZ), meduseld=(hx, gH, hz), tor_u=ug, haeuser=gesetzt, kollisionen=KOLL, laternen=LATERNEN, pfahlspitzen=sorted(p for p in SPITZEN if W.get(p) == 'spruce_fence'), huegelhoehe=int(SM[WIN, WIN]))
     json.dump(info, open(os.path.join(out, 'edoras_info.json'), 'w'), indent=1)
     np.save(os.path.join(out, 'smod.npy'), SM)
     print('fertig %.0f s' % (time.time() - t0))

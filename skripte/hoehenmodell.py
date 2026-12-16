@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Mittelerde-Welt, Schritt 3: Hoehenmodell Version 6 (Rahmen 55 x 40, Rhun und Harad angehaengt). Das Ergebnis wird im Skript selbst mit der freigegebenen Fassung v5 verbunden (siehe Abschnitt Verbinden).
+Mittelerde-Welt, Schritt 3: Hoehenmodell Version 6 (Endrahmen 60 x 40, Rhun und Harad angehaengt). Seit dem 16.12.2026 ohne Verbindung mit v5: die ganze Karte kommt aus karte_daten.json (angepasst an die Baynes-Karte).
 
 Liest karte_daten.json (aus dem freigegebenen Kartenentwurf) und erzeugt:
   out/hoehe_v6.npy       Hoehe als float32, Y-Werte (Meeresspiegel = 63)
@@ -19,7 +19,7 @@ from scipy import ndimage as ndi
 
 R = 60                      # Pixel pro 1.000 Bloecke
 K = R / 30.0
-W, H = 55 * R, 40 * R                 # Entwurfsrahmen 55 x 40 (Endrahmen 60 x 40 nach dem Westmeer-Einschub)
+W, H = 60 * R, 40 * R                 # Endrahmen 60 x 40: seit dem 16.12.2026 stehen die Kartendaten schon im fertigen Raster (kein Einschub mehr)
 EXTW, EXTH = 10 * R, 10 * R          # Streifen im Osten und Sueden, die zum freigegebenen Rahmen 45 x 30 hinzukommen
 BPP = 1000.0 / R            # Bloecke pro Pixel
 SEA = 63
@@ -27,6 +27,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out')
 os.makedirs(OUT, exist_ok=True)
 D = json.load(open(os.path.join(HERE, 'karte_daten.json'), encoding='utf-8'))
+from baynes_warp import wp
+
+
+def wq(x, y):
+    """Alte Entwurfskoordinate (Lage vor der Baynes-Anpassung) -> neue Lage im Endrahmen."""
+    a, b = wp(x, y)
+    return a + 5.0, b
+
+
+def wql(pts):
+    return [list(wq(x, y)) for x, y in pts]
+
+
 t0 = time.time()
 
 
@@ -114,7 +127,7 @@ coast = cr([tuple(q) for q in D['coast']], False)       # die Kueste laeuft jetz
 land = poly_mask(coast)
 land |= poly_mask(cr([tuple(q) for q in D['aman']], True))
 land |= poly_mask(cr([tuple(q) for q in D['numenor']], True))
-for e in [(7.2, 13.6, .6, .9), (8.9, 5.6, .3, .22), (30.3, 27.2, .5, .32)]:
+for e in [(7.2, 13.6, .6, .9), (8.9, 5.6, .3, .22), wq(30.0, 26.4) + (.5, .32)]:       # Tol Eressea, Himling, Tolfalas
     land |= ellipse_mask(*e)
 land &= ~poly_mask(cr([tuple(q) for q in D['gulf']], True))
 lake_any = np.zeros_like(land)
@@ -170,7 +183,8 @@ along = noise(25, 31)
 #       Gipfel-Y, Kernhalbbreite, Fusshalbbreite (Bloecke); None = ersetzt durch Mordor-Wall
 CH = [(190, 480, 1200), (190, 480, 1200), (270, 620, 1500), (245, 560, 1400), (225, 480, 1200), (190, 420, 1000), (250, 560, 1400),
       (266, 600, 1500), None, None, (140, 320, 800), (112, 220, 600), (118, 240, 650), (118, 240, 650), (292, 540, 1300), None, None,
-      (236, 450, 1100), (196, 380, 900), (190, 340, 900)]       # Orocarni, Ered Harmal, Berge des Suedens
+      (236, 450, 1100), (196, 380, 900), (190, 340, 900),       # Orocarni, Ered Harmal, Berge des Suedens
+      (128, 300, 800), (150, 300, 700)]       # Duesterwaldgebirge, Sporn von Barad-dur (neu 16.12.2026)
 assert len(CH) == len(D['chains']), (len(CH), len(D['chains']))
 hm = np.zeros_like(h)
 for spec, ch in zip(CH, D['chains']):
@@ -189,11 +203,12 @@ taper = smoothstep(0, 450, d_in)          # Berge fallen zur Kueste hin ab, kein
 h = h + hm * land * taper
 
 # Einzelgipfel: Name, x, y, Gipfel-Y, Radius (Bloecke), Gratzahl.  Steile Pyramiden mit Graten.
-PEAKS = [('Erebor', 35.6, 6.8, 250, 720, 5), ('Mindolluin', 31.5, 21.8, 278, 650, 4), ('Wetterspitze', 19.6, 10.5, 112, 260, 3),
+PEAKS0 = [('Erebor', 35.6, 6.8, 250, 720, 5), ('Mindolluin', 31.5, 21.8, 278, 650, 4), ('Wetterspitze', 19.6, 10.5, 112, 260, 3),
          ('Amon Hen', 30.7, 17.7, 118, 230, 3), ('Amon Lhaw', 31.9, 17.1, 118, 230, 3), ('Caradhras', 26.1, 11.8, 288, 520, 5),
          ('Gundabad', 25.2, 4.5, 276, 650, 5), ('Dwimorberg', 28.3, 21.7, 240, 380, 4), ('Taniquetil', 4.5, 12.0, 320, 800, 6), ('Adlerhorst', 26.4, 8.3, 262, 320, 3),
          ('Eilenach', 30.6, 20.95, 150, 260, 0), ('Nardol', 30.25, 20.95, 150, 260, 0), ('Erelas', 29.9, 20.9, 150, 260, 0),
          ('Min-Rimmon', 29.55, 20.75, 155, 270, 0), ('Calenhad', 29.25, 20.6, 160, 280, 0), ('Halifirien', 28.95, 20.45, 178, 380, 2), ('Barad-dur Sporn', 39.4, 22.6, 128, 380, 0)]
+PEAKS = [(n_,) + ((x_, y_) if n_ == 'Taniquetil' else wq(x_, y_)) + tuple(r_) for n_, x_, y_, *r_ in PEAKS0]
 ang_n = noise(14, 51)
 for name, x, y, py, rad, nr in PEAKS:
     dx, dy = xx - x * R, yy - y * R
@@ -217,14 +232,15 @@ mp = next(t['p'] for t in D['tints'] if t['n'] == 'mordor')
 mord = poly_mask(cr([tuple(q) for q in mp], True)) & land
 sgn = (ndi.distance_transform_edt(mord) - ndi.distance_transform_edt(~mord)) * BPP      # > 0 innen
 sgn = sgn + 420 * noise(40, 71) + 200 * noise(12, 72)                                   # Rand unregelmaessig
-theta = np.arctan2(yy - 23.2 * R, xx - 39.0 * R)
+MCX, MCY = wq(40.5, 23.2)
+theta = np.arctan2(yy - MCY * R, xx - MCX * R)
 amp = 0.80 + 0.20 * np.cos(theta + 3 * np.pi / 4)           # NW hoch, SO niedriger
-WIN, WOUT = 300.0, 1500.0
+WIN, WOUT = 300.0, 700.0          # WOUT war 1500: nach der Baynes-Anpassung ist Ithilien nur etwa 1.000 Bloecke breit
 v = np.where(sgn >= 0, 1 - smoothstep(0, WIN, sgn), 1 - smoothstep(0, WOUT, -sgn))
 wall = 235.0 * amp * v * (0.30 + 0.70 * np.clip(crest * 2.2, 0, 1) ** 1.3) * (0.85 + 0.30 * (0.5 + 0.5 * along))
 # Paesse und Taeler: Morannon, Cirith Ungol, Morgultal
 notch = np.zeros_like(h)
-for nx, ny, nr_ in [(35.6, 20.1, 520), (35.0, 21.7, 300), (34.9, 22.9, 420)]:
+for (nx, ny), nr_ in [(wq(35.6, 20.1), 520), (wq(35.0, 21.7), 300), (wq(34.9, 22.9), 420)]:
     notch = np.maximum(notch, np.exp(-(np.hypot(xx - nx * R, yy - ny * R) * BPP / nr_) ** 2))
 wall *= (1 - 0.85 * notch)
 # Morgai: innerer Grat im Westen
@@ -235,7 +251,7 @@ h = np.where(land & (h > 286) & (np.abs(sgn) < 1500), 286 + 0.35 * (h - 286), h)
 
 # ---------------------------------------------------------------- Schicksalsberg
 log('Schicksalsberg')
-VX, VY = 37.6 * R, 23.3 * R
+VX, VY = wq(37.6, 23.3)[0] * R, wq(37.6, 23.3)[1] * R
 rv = np.hypot(xx - VX, yy - VY) * BPP
 ang = np.arctan2(yy - VY, xx - VX)
 RV, RC = 1100.0, 150.0                         # Fussradius des Kegels, Kraterradius
@@ -264,7 +280,7 @@ lava = (rv < RC * 0.85) | ((dang < math.radians(4)) & (rv >= RC * 0.85) & (rv < 
 
 # ---------------------------------------------------------------- Umland Mordors: Emyn Muil, Moore
 log('Umland')
-EMYN = [[31.8, 15.4], [34.2, 15.5], [34.5, 17.2], [32.8, 17.6], [31.6, 16.8]]
+EMYN = wql([[31.8, 16.6], [34.2, 16.7], [34.5, 18.4], [32.8, 18.8], [31.6, 18.0]])
 em = soft(poly_mask(cr(EMYN, True)) & land, 6)
 reg['emyn'] = em
 h += em * (20 + 42 * np.clip(crest * 2.2, 0, 1) ** 1.2)            # zerklueftete Felsplatte
@@ -278,16 +294,17 @@ for i_, a_ in enumerate(AREAS):
     elif a_['kind'] == 'ebene':
         h = h * (1 - a_['amp'] * am) + a_['amp'] * am * (hs_ + 0.4 * noise(4, 160 + i_))
 MARSH = [[[x, y] for x, y in next(t['p'] for t in D['tints'] if t['n'] == 'marsh')],          # Totensuempfe
-         [[31.6, 19.4], [32.8, 19.2], [33.0, 20.2], [31.8, 20.3]],                              # Entwasser-Delta
-         [[15.2, 18.3], [17.0, 18.0], [17.4, 19.4], [15.6, 20.0]],                              # Schwanenfleet
-         [[27.6, 12.0], [28.9, 11.7], [29.2, 12.8], [27.8, 13.0]],                              # Gladdenfelder
-         [[32.5, 25.6], [34.2, 25.4], [34.5, 26.6], [32.7, 26.9]],                              # Delta der Anduin
-         [[34.8, 9.4], [36.2, 9.2], [36.6, 10.6], [35.0, 10.8]]]                                # Lange Marschen
+         wql([[31.6, 19.4], [32.8, 19.2], [33.0, 20.2], [31.8, 20.3]]),                              # Entwasser-Delta
+         wql([[21.8, 14.5], [23.4, 14.4], [23.8, 15.5], [22.0, 15.7]]),                              # Schwanenfleet
+         wql([[27.6, 12.0], [28.9, 11.7], [29.2, 12.8], [27.8, 13.0]]),                              # Gladdenfelder
+         wql([[32.5, 25.6], [34.2, 25.4], [34.5, 26.6], [32.7, 26.9]]),                              # Delta der Anduin
+         wql([[34.8, 9.4], [36.2, 9.2], [36.6, 10.6], [35.0, 10.8]]),                           # Lange Marschen
+         wql([[18.6, 10.2], [19.2, 10.0], [19.3, 10.4], [18.7, 10.6]])]                         # Mueckenwassermoore
 marsh_core = np.zeros_like(land)
 for mp_ in MARSH:
     marsh_core |= poly_mask(cr([tuple(q) for q in mp_], True)) & land
 reg['marsh'] = soft(marsh_core, 6)
-reg['wald8'] = reg['wald8'] * (1 - smoothstep(-1200, -300, sgn))     # Ithilien reicht nicht nach Mordor hinein
+reg['wald8'] = reg['wald8'] * (1 - smoothstep(-250, -60, sgn))     # Ithilien reicht nicht nach Mordor hinein
 hs_ = ndi.zoom(ndi.gaussian_filter(h[::8, ::8], 6), 8, order=1)[:H, :W]
 Gm = np.maximum(hs_ - 1.0, SEA + 4.0)
 mw = reg['marsh']
@@ -298,9 +315,10 @@ h = np.where(pools, Gm - 2.4, h)
 
 # ---------------------------------------------------------------- Gewaesser
 log('Gewaesser')
-LAKES = [('Evendim', 15.9, 7.2, .6, .35), ('Esgaroth-See', 34.9, 7.8, .35, .65), ('Meer von Rhun', 40.5, 14.3, 1.7, 1.0),
-         ('Meer von Nurnen', 41.7, 27.9, 1.4, .55), ('Nen Hithoel', 31.3, 17.4, .5, .9), ('Spiegelsee', 27.1, 13.5, .17, .12),
-         ('Cuiviénen', 49.4, 13.1, .4, .3)]
+LAKES0 = [('Evendim', 14.1, 7.4, .3, .7), ('Esgaroth-See', 34.9, 7.8, .35, .65), ('Meer von Rhun', 44.8, 14.8, 2.6, 1.5),
+          ('Meer von Nurnen', 43.3, 24.9, 1.8, .6), ('Nen Hithoel', 31.3, 17.4, .5, .9), ('Spiegelsee', 27.1, 13.5, .17, .12),
+          ('Cuiviénen', 49.4, 13.1, .4, .3)]
+LAKES = [(n_,) + wq(x_, y_) + (rx_, ry_) for n_, x_, y_, rx_, ry_ in LAKES0]
 LK = {}
 for i, (nm, cx, cy, rx, ry) in enumerate(LAKES):
     q = ((xx - cx * R) / (rx * R)) ** 2 + ((yy - cy * R) / (ry * R)) ** 2
@@ -452,8 +470,8 @@ bach = stream
 # Kartendaten bleiben im Entwurfsrahmen (45 x 30); ab x = 8,55 liegt in den fertigen Rastern alles
 # um 5,0 weiter ostwaerts. Der Streifen ist reines Meer.
 log('Westmeer verbreitern')
-XC, XWP = int(round(8.55 * R)), int(round(5.0 * R))
-SHIFT_X0, SHIFT_W = 8.55, 5.0
+XC, XWP = int(round(8.55 * R)), 0               # kein Einschub mehr (seit dem 16.12.2026 in den Kartendaten enthalten)
+SHIFT_X0, SHIFT_W = 8.55, 0.0
 def sxm(x):
     return x + SHIFT_W if x >= SHIFT_X0 else x
 def ins(a):
@@ -482,40 +500,7 @@ seabed = np.minimum(seabed, 60.5)
 h = np.where(land, h, seabed).astype(np.float32)
 log('Meer: tiefster Punkt Y %.0f' % h[~land].min())
 
-# ---------------------------------------------------------------- Verbinden mit der freigegebenen Fassung v5
-# Im alten Rahmen (3000 x 1800 Pixel im Endrahmen) gelten die Daten von v5 unveraendert. Die beiden letzten Zeilen und Spalten
-# (Randartefakt von ndi.zoom in v5) und alles ausserhalb kommen aus v6; die Hoehendifferenz an der Naht klingt ueber 60 Pixel
-# (1.000 Bloecke) ab, damit es keine Stufe gibt.
-log('Verbinden mit v5')
-H5_, W5_ = 30 * R, 50 * R
-_h5 = np.load(os.path.join(OUT, 'hoehe_v5.npy')); _m5 = np.load(os.path.join(OUT, 'masken_v5.npz'))
-_w5 = np.load(os.path.join(OUT, 'wasser_v5.npz'))['wasserspiegel']; _a5 = np.load(os.path.join(OUT, 'abfluss_v5.npz'))['abfluss']
-_g5 = np.load(os.path.join(OUT, 'regionen_v5.npz'))
-assert _h5.shape == (H5_, W5_) and W == W5_ + EXTW and H == H5_ + EXTH, (_h5.shape, W, H)
-# v5 gilt bis Zeile 1700 (28,3 im Entwurfsrahmen) und Spalte 2930 (48,8 Endrahmen): dahinter liegen Khand und die Wueste Harads, deren
-# v5-Raender (Teiche am Kartenrand, abgeschnittene Fluesse) nicht zur erweiterten Karte passen und die Wasserlaeufe des Ostens und Suedens kreuzen.
-_trust = np.zeros((H, W), bool); _trust[:1700, :2930] = True
-_dist, (_iy, _ix) = ndi.distance_transform_edt(~_trust, return_indices=True)
-_fade = 1.0 - smoothstep(0, 60, _dist)
-def _pad(a_, fill):
-    o_ = np.full((H, W), fill, a_.dtype); o_[:a_.shape[0], :a_.shape[1]] = a_; return o_
-_dh = np.zeros((H, W), np.float32); _dh[:H5_, :W5_] = _h5 - h[:H5_, :W5_]
-_dh = ndi.gaussian_filter(_dh, 6)               # glatt, sonst entstehen Streifen entlang der Naht
-_dh = _dh[_iy, _ix] * _fade
-_wd = _dh
-h = np.where(_trust, _pad(_h5, 0), h + _dh).astype(np.float32)
-land = np.where(_trust, _pad(_m5['land'], False), land)
-lake_water = np.where(_trust, _pad(_m5['see'], False), lake_water)
-river = np.where(_trust, _pad(_m5['fluss'], False), river)
-bach = np.where(_trust, _pad(_m5['bach'], False), bach)
-sumpf = np.where(_trust, _pad(_m5['sumpf'], False), sumpf)
-lava = np.where(_trust, _pad(_m5['lava'], False), lava)
-wl = np.where(_trust, _pad(_w5.astype(np.float32), np.nan), wl + np.where(np.isfinite(wl), _wd, 0)).astype(np.float32)
-A = np.where(_trust, _pad(_a5.astype(np.float32), 0), A).astype(np.float32)
-for _k in _g5.files:
-    reg[_k] = np.where(_trust, _pad(_g5[_k].astype(np.float32) / 255, 0), reg[_k]).astype(np.float32)
-for _n in ('_h5', '_m5', '_w5', '_a5', '_g5', '_dist', '_iy', '_ix', '_dh', '_wd'):
-    globals().pop(_n, None)
+# (Verbindung mit v5 entfaellt seit der Baynes-Anpassung: die ganze Karte wird aus karte_daten.json neu gerechnet.)
 sea_mask = ~land
 # ---------------------------------------------------------------- Abschluss
 h = np.where(land, np.maximum(h, SEA + 1.0 * (d_in > 0) * (~lake_water) * (~river)), h)
